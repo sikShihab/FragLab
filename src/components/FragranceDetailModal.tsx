@@ -41,6 +41,15 @@ interface FragranceDetailModalProps {
   onToggleWishlist: (fragrance: Fragrance) => void;
   onToggleShelf: (fragrance: Fragrance) => void;
   onToggleCompare: (fragrance: Fragrance) => void;
+  onUpdateShelfEntry?: (
+    id: string,
+    patch: Partial<
+      Pick<
+        ShelfEntry,
+        'format' | 'personalRating' | 'occasion' | 'batchCode' | 'wearNotes' | 'shelfName'
+      >
+    >
+  ) => void;
 }
 
 type PyramidTier = 'top' | 'heart' | 'base' | null;
@@ -159,6 +168,7 @@ export function FragranceDetailModal({
   onToggleWishlist,
   onToggleShelf,
   onToggleCompare,
+  onUpdateShelfEntry,
 }: FragranceDetailModalProps) {
   const [detail, setDetail] = useState<Fragrance | null>(fragrance);
   const [similar, setSimilar] = useState<Fragrance[]>([]);
@@ -545,6 +555,63 @@ export function FragranceDetailModal({
                       <span>{isCompared(detail.id) ? 'Paired' : 'Compare'}</span>
                     </button>
                   </div>
+
+                  {(() => {
+                    const currentShelf = shelfEntries.find((s) => s.fragrance.id === detail.id);
+                    if (!currentShelf || !onUpdateShelfEntry) return null;
+                    return (
+                      <div className="mt-2 space-y-2.5 rounded-[2px] border border-[rgba(28,26,23,0.12)] bg-[#FAF8F5] p-3 text-xs">
+                        <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#8C5A32]">
+                          Shelf Ledger Entry
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="text-[11px] text-[#635D54]">
+                            Format
+                            <select
+                              value={currentShelf.format}
+                              onChange={(e) =>
+                                onUpdateShelfEntry(detail.id, {
+                                  format: e.target.value as ShelfEntry['format'],
+                                })
+                              }
+                              className="mt-1 h-8 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] px-2 text-xs text-[#1C1A17]"
+                            >
+                              <option value="Full Bottle">Full Bottle</option>
+                              <option value="Decant">Decant</option>
+                              <option value="Sample">Sample</option>
+                            </select>
+                          </label>
+                          <label className="text-[11px] text-[#635D54]">
+                            Batch Code
+                            <input
+                              type="text"
+                              value={currentShelf.batchCode ?? ''}
+                              onChange={(e) =>
+                                onUpdateShelfEntry(detail.id, { batchCode: e.target.value })
+                              }
+                              placeholder="e.g. A34 · 2024"
+                              className="mt-1 h-8 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] px-2 font-mono-tabular text-xs text-[#1C1A17]"
+                            />
+                          </label>
+                        </div>
+                        <label className="block text-[11px] text-[#635D54]">
+                          Wear Notes
+                          <input
+                            type="text"
+                            value={currentShelf.wearNotes ?? currentShelf.occasion ?? ''}
+                            onChange={(e) =>
+                              onUpdateShelfEntry(detail.id, {
+                                wearNotes: e.target.value,
+                                occasion: e.target.value,
+                              })
+                            }
+                            placeholder="Sprays, skin performance, season..."
+                            className="mt-1 h-8 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] px-2 text-xs text-[#1C1A17]"
+                          />
+                        </label>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 

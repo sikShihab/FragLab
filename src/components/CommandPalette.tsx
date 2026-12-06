@@ -10,8 +10,10 @@ import {
   Sparkles,
   Wand2,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { fetchCatalogPage } from '../lib/api';
+import { FL_EASE } from '../lib/environments';
 import type { AppView, Fragrance } from '../types/fragrance';
 import { FragranceImageFrame } from './FragranceImageFrame';
 
@@ -117,8 +119,6 @@ export function CommandPalette({
     };
   }, [open, query]);
 
-  if (!open) return null;
-
   const qLower = query.trim().toLowerCase();
   const filteredDestinations = qLower
     ? DESTINATIONS.filter(
@@ -134,14 +134,24 @@ export function CommandPalette({
     : [];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[#1C1A17]/40 px-4 pt-[11vh] backdrop-blur-[2px]"
-      onClick={() => onOpenChange(false)}
-    >
-      <div
-        className="w-full max-w-2xl overflow-hidden rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] text-[#1C1A17]"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.14 }}
+          className="fixed inset-0 z-50 flex items-start justify-center bg-[#1C1A17]/40 px-4 pt-[11vh] backdrop-blur-[2px]"
+          onClick={() => onOpenChange(false)}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.18, ease: FL_EASE }}
+            className="w-full max-w-2xl overflow-hidden rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] text-[#1C1A17]"
+            onClick={(e) => e.stopPropagation()}
+          >
         <Command label="Global fragrance command palette" shouldFilter={false}>
           <div className="flex items-center gap-3 border-b border-[rgba(28,26,23,0.12)] px-4 py-3.5">
             <img
@@ -338,8 +348,10 @@ export function CommandPalette({
             <span>↑↓ Navigate · ↵ Select · ESC Close</span>
             <span className="font-mono-tabular text-[#8C5A32]">⌘K</span>
           </div>
-        </Command>
-      </div>
-    </div>
+            </Command>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -11,8 +11,10 @@ import {
   Pencil,
   Plus,
   Scale,
+  ShieldCheck,
   Star,
   Trash2,
+  User,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -27,20 +29,38 @@ import {
   YAxis,
 } from 'recharts';
 import { getFragranceAtmosphere } from '../lib/atmosphere';
-import type { Fragrance, ShelfEntry, WishlistEntry } from '../types/fragrance';
+import type {
+  AuthUser,
+  Fragrance,
+  ShelfEntry,
+  UserProfile,
+  WishlistEntry,
+} from '../types/fragrance';
 import { FragranceImageFrame } from './FragranceImageFrame';
 import { WishlistView } from './WishlistView';
 
 interface ShelfViewProps {
   entries: ShelfEntry[];
   wishlistEntries?: WishlistEntry[];
+  authUser?: AuthUser | null;
+  authProfile?: UserProfile | null;
+  syncingCollection?: boolean;
+  onOpenAuth?: () => void;
+  onOpenAccount?: () => void;
   onSelectFragrance: (fragrance: Fragrance) => void;
   onUpdateEntry: (
     id: string,
     patch: Partial<
       Pick<
         ShelfEntry,
-        'format' | 'personalRating' | 'occasion' | 'shelfName' | 'wearCount' | 'wearLog'
+        | 'format'
+        | 'personalRating'
+        | 'occasion'
+        | 'batchCode'
+        | 'wearNotes'
+        | 'shelfName'
+        | 'wearCount'
+        | 'wearLog'
       >
     >
   ) => void;
@@ -103,6 +123,11 @@ const BOTANICAL_BAR_COLORS = ['#8C5A32', '#6C8070', '#B5894C', '#677A82', '#A66E
 export function ShelfView({
   entries,
   wishlistEntries = [],
+  authUser = null,
+  authProfile = null,
+  syncingCollection = false,
+  onOpenAuth,
+  onOpenAccount,
   onSelectFragrance,
   onUpdateEntry,
   onLogWear,
@@ -333,6 +358,59 @@ export function ShelfView({
               </>
             )}
           </dl>
+        </div>
+
+        {/* Collector Account Sync Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(28,26,23,0.12)] bg-[#EFECE4]/50 px-4 py-3 text-xs">
+          {authUser ? (
+            <>
+              <div className="flex items-center gap-2 text-[#1C1A17]">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[#6C8070]" aria-hidden="true" />
+                <span>
+                  <span className="font-semibold">
+                    {authProfile?.displayName || authUser.email.split('@')[0]}
+                  </span>
+                  {authProfile?.username ? (
+                    <span className="ml-1.5 font-mono-tabular text-[#635D54]">
+                      @{authProfile.username}
+                    </span>
+                  ) : null}
+                  <span className="mx-2 text-[#8E867B]">·</span>
+                  <span className="text-[#635D54]">
+                    {syncingCollection
+                      ? 'Syncing wardrobe with database…'
+                      : 'Saved to your account across sign-outs'}
+                  </span>
+                </span>
+              </div>
+              {onOpenAccount && (
+                <button
+                  type="button"
+                  onClick={onOpenAccount}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#8C5A32] hover:underline"
+                >
+                  <User className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Collector Profile</span>
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-[#635D54]">
+                Browsing as guest. Sign in or create an account to persist your bottles, decants, batch codes, and wishlist across sign-outs.
+              </p>
+              {onOpenAuth && (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#8C5A32] bg-[#FAF8F5] px-3 py-1.5 font-semibold text-[#8C5A32] transition-colors hover:bg-[#8C5A32] hover:text-[#FAF8F5]"
+                >
+                  <User className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign In / Sync Shelf</span>
+                </button>
+              )}
+            </>
+          )}
         </div>
 
         {/* Clean Top Navigation Tabs */}
@@ -832,6 +910,7 @@ export function ShelfView({
                                     brandName={entry.fragrance.brandName}
                                     image={entry.fragrance.image}
                                     size="card"
+                                    interactiveTilt
                                   />
                                   <p className="mt-3 truncate text-[11px] font-medium uppercase tracking-[0.14em] text-[#635D54]">
                                     {entry.fragrance.brandName}
@@ -843,12 +922,13 @@ export function ShelfView({
 
                                 <p className="mt-1 font-mono-tabular text-[11px] text-[#8E867B]">
                                   {entry.format}
+                                  {entry.batchCode ? ` · #${entry.batchCode}` : ''}
                                   {entry.personalRating ? ` · ${entry.personalRating}/5 ★` : ''}
                                   {entry.wearCount ? ` · ${entry.wearCount} wears` : ''}
                                 </p>
-                                {entry.occasion && (
+                                {(entry.wearNotes || entry.occasion) && (
                                   <p className="mt-1 truncate text-xs italic text-[#635D54]">
-                                    {entry.occasion}
+                                    {entry.wearNotes || entry.occasion}
                                   </p>
                                 )}
 
@@ -990,20 +1070,36 @@ export function ShelfView({
                               </label>
 
                               <label className="text-[11px] text-[#635D54]">
-                                Batch / Wear Note
+                                Batch Code
                                 <input
                                   type="text"
-                                  value={entry.occasion}
+                                  value={entry.batchCode ?? ''}
                                   onChange={(e) =>
                                     onUpdateEntry(entry.fragrance.id, {
-                                      occasion: e.target.value,
+                                      batchCode: e.target.value,
                                     })
                                   }
-                                  placeholder="Autumn evenings, batch note..."
-                                  className="mt-1 h-9 w-full rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-2.5 text-xs text-[#1C1A17] focus:border-[#8C5A32] focus:outline-none"
+                                  placeholder="e.g. A34 · 2024"
+                                  className="mt-1 h-9 w-full rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-2.5 font-mono-tabular text-xs text-[#1C1A17] focus:border-[#8C5A32] focus:outline-none"
                                 />
                               </label>
                             </div>
+
+                            <label className="mt-2.5 block text-[11px] text-[#635D54]">
+                              Wear Notes
+                              <input
+                                type="text"
+                                value={entry.wearNotes ?? entry.occasion ?? ''}
+                                onChange={(e) =>
+                                  onUpdateEntry(entry.fragrance.id, {
+                                    wearNotes: e.target.value,
+                                    occasion: e.target.value,
+                                  })
+                                }
+                                placeholder="Autumn evenings, 3 sprays, drydown notes..."
+                                className="mt-1 h-9 w-full rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-2.5 text-xs text-[#1C1A17] focus:border-[#8C5A32] focus:outline-none"
+                              />
+                            </label>
                           </div>
 
                           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[rgba(28,26,23,0.1)] pt-3">

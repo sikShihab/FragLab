@@ -11,6 +11,8 @@ export interface EnvironmentConfig {
 }
 
 export const FL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+export const FL_SPRING = { type: 'spring' as const, stiffness: 320, damping: 32 };
+export const FL_VIEWPORT_ONCE = { once: true, amount: 0.16 } as const;
 
 const UNIFIED_PAPER_ENVIRONMENT: Omit<EnvironmentConfig, 'key' | 'label' | 'tagline'> = {
   isDark: false,

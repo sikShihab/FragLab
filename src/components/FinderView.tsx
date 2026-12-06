@@ -381,6 +381,49 @@ export function FinderView({
                     );
                   })}
                 </ol>
+
+                {/* Live Brief Preview Dossier */}
+                <div className="mt-6 rounded-[2px] border border-[rgba(28,26,23,0.12)] bg-[#FAF8F5] p-4 text-xs">
+                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#8C5A32]">
+                    Live Brief
+                  </p>
+                  <dl className="mt-2.5 space-y-1.5 text-[#635D54]">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#8E867B]">Climate</dt>
+                      <dd className="text-right font-medium text-[#1C1A17]">
+                        {WEATHER_OPTIONS.find((w) => w.id === weatherId)?.label}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#8E867B]">Families</dt>
+                      <dd className="text-right font-medium capitalize text-[#1C1A17]">
+                        {selectedStyles.join(' · ')}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#8E867B]">Occasion</dt>
+                      <dd className="text-right font-medium text-[#1C1A17]">
+                        {OCCASION_OPTIONS.find((o) => o.id === occasionId)?.label}
+                      </dd>
+                    </div>
+                    {preferredNotes.length > 0 && (
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-[#8E867B]">Focus</dt>
+                        <dd className="text-right font-medium text-[#8C5A32]">
+                          {preferredNotes.join(', ')}
+                        </dd>
+                      </div>
+                    )}
+                    {avoidNotes.length > 0 && (
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-[#8E867B]">Excluded</dt>
+                        <dd className="text-right font-medium text-[#1C1A17]">
+                          {avoidNotes.join(', ')}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </div>
               </div>
 
               <div className="mt-8 hidden lg:block">
@@ -835,6 +878,7 @@ export function FinderView({
                         brandName={fragrance.brandName}
                         image={fragrance.image}
                         size="card"
+                        interactiveTilt
                       />
                       <div className="mt-3.5 flex items-baseline justify-between gap-2">
                         <p className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-[#635D54]">

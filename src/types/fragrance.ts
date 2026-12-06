@@ -133,10 +133,47 @@ export interface ShelfEntry {
   format: 'Full Bottle' | 'Decant' | 'Sample';
   personalRating: number | null;
   occasion: string;
+  batchCode?: string;
+  wearNotes?: string;
   shelfName?: string;
   wearCount?: number;
   wearLog?: string[];
   addedAt: string;
+}
+
+export type AuthMode = 'supabase' | 'local';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  username: string | null;
+  displayName: string | null;
+  bio: string | null;
+  preferredClimate: string | null;
+  favoriteFamilies: string[];
+  avatarUrl: string | null;
+  updatedAt: string;
+}
+
+export interface UserFragranceEntryRecord {
+  id?: string;
+  userId: string;
+  fragranceId: string;
+  category: 'owned' | 'decant' | 'wishlist';
+  format: 'Full Bottle' | 'Decant' | 'Sample';
+  shelfName: string;
+  batchCode: string | null;
+  wearNotes: string | null;
+  personalRating: number | null;
+  wearCount: number;
+  wearLog: string[];
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export interface AskHistoryTurn {

@@ -367,17 +367,33 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
                   }}
                   className="cursor-pointer focus:outline-none"
                 >
+                  {isHovered && !isSelected && (
+                    <path
+                      d={describeArcWedge(
+                        200,
+                        200,
+                        172,
+                        178,
+                        startAngle + 1.5,
+                        endAngle - 1.5
+                      )}
+                      fill="none"
+                      stroke="#8C5A32"
+                      strokeWidth={1.2}
+                      strokeOpacity={0.65}
+                    />
+                  )}
                   <path
                     d={describeArcWedge(
                       200,
                       200,
                       72,
-                      isSelected ? 176 : 170,
+                      isSelected ? 176 : isHovered ? 173 : 170,
                       startAngle + 0.9,
                       endAngle - 0.9
                     )}
                     fill={fam.swatch}
-                    fillOpacity={isSelected ? 0.78 : isHovered ? 0.44 : 0.2}
+                    fillOpacity={isSelected ? 0.8 : isHovered ? 0.48 : 0.2}
                     stroke={isSelected ? '#1C1A17' : 'rgba(28,26,23,0.2)'}
                     strokeWidth={isSelected ? 1.4 : 0.75}
                     style={{ transition: 'all 220ms cubic-bezier(0.16, 1, 0.3, 1)' }}
@@ -616,6 +632,7 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
                       brandName={item.brandName}
                       image={item.image}
                       size="card"
+                      interactiveTilt
                     />
                     <p className="mt-2.5 truncate text-[10px] font-medium uppercase tracking-[0.14em] text-[#635D54]">
                       {item.brandName}

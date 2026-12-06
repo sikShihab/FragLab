@@ -70,6 +70,25 @@ export async function fetchFragranceDetail(
   return res.json();
 }
 
+export async function fetchFragrancesBatch(
+  ids: string[],
+  signal?: AbortSignal
+): Promise<Fragrance[]> {
+  const unique = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+  if (unique.length === 0) return [];
+  const res = await fetch('/api/fragrances/batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: unique.slice(0, 150) }),
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error('Failed to load fragrance batch.');
+  }
+  const data = (await res.json()) as { items?: Fragrance[] };
+  return data.items || [];
+}
+
 export async function fetchScentoPortrait(
   name: string,
   house: string,

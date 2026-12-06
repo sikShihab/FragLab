@@ -1,9 +1,12 @@
-import { ArrowRight, Bookmark, Scale, Trash2 } from 'lucide-react';
-import type { Fragrance, WishlistEntry } from '../types/fragrance';
+import { ArrowRight, Bookmark, Scale, Trash2, User } from 'lucide-react';
+import type { AuthUser, Fragrance, WishlistEntry } from '../types/fragrance';
 import { FragranceImageFrame } from './FragranceImageFrame';
 
 interface WishlistViewProps {
   entries: WishlistEntry[];
+  authUser?: AuthUser | null;
+  onOpenAuth?: () => void;
+  onOpenAccount?: () => void;
   onSelectFragrance: (fragrance: Fragrance) => void;
   onUpdateNote: (id: string, note: string) => void;
   onMoveToShelf: (fragrance: Fragrance) => void;
@@ -16,6 +19,9 @@ interface WishlistViewProps {
 
 export function WishlistView({
   entries,
+  authUser = null,
+  onOpenAuth,
+  onOpenAccount,
   onSelectFragrance,
   onUpdateNote,
   onMoveToShelf,
@@ -43,9 +49,29 @@ export function WishlistView({
               Fragrances saved for future decants, skin testing, or bottle acquisition.
             </p>
           </div>
-          <p className="font-mono-tabular text-xs font-medium text-[#8C5A32]">
-            {entries.length} {entries.length === 1 ? 'entry' : 'entries'} saved
-          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <p className="font-mono-tabular text-xs font-medium text-[#8C5A32]">
+              {entries.length} {entries.length === 1 ? 'entry' : 'entries'} saved
+            </p>
+            {!authUser && onOpenAuth ? (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#8C5A32] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#8C5A32] hover:bg-[#8C5A32] hover:text-[#FAF8F5]"
+              >
+                <User className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign In to Sync</span>
+              </button>
+            ) : authUser && onOpenAccount ? (
+              <button
+                type="button"
+                onClick={onOpenAccount}
+                className="text-xs font-semibold text-[#8C5A32] hover:underline"
+              >
+                Account Synced
+              </button>
+            ) : null}
+          </div>
         </div>
       )}
 
@@ -84,6 +110,7 @@ export function WishlistView({
                   brandName={fragrance.brandName}
                   image={fragrance.image}
                   size="card"
+                  interactiveTilt
                 />
               </button>
 

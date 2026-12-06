@@ -1205,3 +1205,102 @@ export async function getFragranceDetailById(idOrExternalId: string): Promise<{
 
   return { fragrance: null, similar: [] };
 }
+
+export async function getFragrancesByIds(rawIds: string[]): Promise<FragranceSummary[]> {
+  const ids = Array.from(new Set(rawIds.map((id) => id.trim()).filter(Boolean))).slice(0, 200);
+  if (ids.length === 0) return [];
+
+  const provider = getProvider();
+  if (provider === 'none') return [];
+
+  const allowDevImages = isDevReferenceImagesAllowed();
+
+  if (provider === 'sqlite') {
+    const db = getSqliteDb()!;
+    const imageEligibility = allowDevImages
+      ? `(i2.license_status = 'permitted' OR i2.is_dev_only = 1)`
+      : `i2.license_status = 'permitted'`;
+    const placeholders = ids.map(() => '?').join(', ');
+    const rows = db
+      .prepare(
+        `SELECT
+           f.*,
+           img.id AS image_id,
+           img.image_url AS image_url,
+           img.source_type AS image_source_type,
+           img.license_status AS image_license_status,
+           img.is_dev_only AS image_is_dev_only,
+           img.attribution AS image_attribution
+         FROM fragrances f
+         LEFT JOIN fragrance_images img
+           ON img.id = (
+             SELECT i2.id FROM fragrance_images i2
+             WHERE i2.fragrance_id = f.id AND ${imageEligibility}
+             ORDER BY (i2.license_status = 'permitted') DESC, i2.is_primary DESC, i2.id ASC
+             LIMIT 1
+           )
+         WHERE f.id IN (${placeholders})`
+      )
+      .all(...ids) as Record<string, unknown>[];
+    return rows.map(mapSqliteRowToFragrance);
+  }
+
+  if (provider === 'postgres') {
+    const pool = getPool()!;
+    const imageEligibility = allowDevImages
+      ? `(img.license_status = 'permitted' OR img.is_dev_only = true)`
+      : `img.license_status = 'permitted'`;
+    const res = await pool.query(
+      `SELECT
+         f.id, f.external_id, f.source_url, f.slug, f.name, f.brand_id, f.brand_name,
+         f.country, f.gender, f.release_year, f.rating_value, f.rating_count,
+         f.perfumers, f.main_accords, f.top_notes, f.middle_notes, f.base_notes, f.all_notes,
+         f.description, f.source_datasets,
+         img.id AS image_id,
+         img.image_url AS image_url,
+         img.source_type AS image_source_type,
+         img.license_status AS image_license_status,
+         img.is_dev_only AS image_is_dev_only,
+         img.attribution AS image_attribution
+       FROM fragrances f
+       LEFT JOIN LATERAL (
+         SELECT id, image_url, source_type, license_status, is_dev_only, attribution
+         FROM fragrance_images img
+         WHERE img.fragrance_id = f.id AND ${imageEligibility}
+         ORDER BY (img.license_status = 'permitted') DESC, img.is_primary DESC, img.id ASC
+         LIMIT 1
+       ) img ON true
+       WHERE f.id = ANY($1::text[])`,
+      [ids]
+    );
+    return res.rows.map(mapPgRowToFragrance);
+  }
+
+  const supabase = getSupabase()!;
+  const { data } = await supabase.from('fragrances').select('*').in('id', ids);
+  if (!data) return [];
+  const imageMap = new Map<string, Record<string, unknown>>();
+  let imgQuery = supabase
+    .from('fragrance_images')
+    .select('id, fragrance_id, image_url, source_type, license_status, is_dev_only, attribution')
+    .in('fragrance_id', ids);
+  if (!allowDevImages) imgQuery = imgQuery.eq('license_status', 'permitted');
+  const { data: imgs } = await imgQuery;
+  for (const img of imgs || []) {
+    const fId = String(img.fragrance_id);
+    if (!imageMap.has(fId)) imageMap.set(fId, img);
+  }
+  return data.map((row) => {
+    const img = imageMap.get(String(row.id));
+    return mapPgRowToFragrance({
+      ...row,
+      image_id: img?.id,
+      image_url: img?.image_url,
+      image_source_type: img?.source_type,
+      image_license_status: img?.license_status,
+      image_is_dev_only: img?.is_dev_only,
+      image_attribution: img?.attribution,
+    });
+  });
+}
+

@@ -3,6 +3,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { Toaster } from 'sonner';
 import { AskView } from './components/AskView';
+import { AuthModal, type AuthModalTab } from './components/AuthModal';
 import { CatalogFilters } from './components/CatalogFilters';
 import { CatalogStatusBanner } from './components/CatalogStatusBanner';
 import { CommandPalette } from './components/CommandPalette';
@@ -94,9 +95,23 @@ export default function App() {
   const [scentoSearch, setScentoSearch] = useState<ScentoSearchResponse | null>(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState<AuthModalTab>('signin');
   const [syncRefreshSeq, setSyncRefreshSeq] = useState(0);
 
   const collection = useCollectionStore();
+
+  useEffect(() => {
+    if (collection.recoveryRequested) {
+      setAuthModalTab('set_password');
+      setAuthModalOpen(true);
+    }
+  }, [collection.recoveryRequested]);
+
+  const openAuthModal = useCallback((tab: AuthModalTab = 'signin') => {
+    setAuthModalTab(tab);
+    setAuthModalOpen(true);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -335,7 +350,14 @@ export default function App() {
           onNavigate={handleNavigate}
           onOpenPalette={() => setPaletteOpen(true)}
           onExploreRecentReleases={handleExploreRecentReleases}
-          isAuthenticated={false}
+          onOpenAuth={() => openAuthModal('signin')}
+          isAuthenticated={Boolean(collection.authUser)}
+          userDisplayName={
+            collection.authProfile?.displayName ||
+            collection.authProfile?.username ||
+            collection.authUser?.email.split('@')[0] ||
+            null
+          }
           wishlistCount={collection.wishlist.length}
           shelfCount={collection.shelf.length}
           compareCount={collection.compare.length}
@@ -382,6 +404,11 @@ export default function App() {
                 <ShelfView
                   entries={collection.shelf}
                   wishlistEntries={collection.wishlist}
+                  authUser={collection.authUser}
+                  authProfile={collection.authProfile}
+                  syncingCollection={collection.syncingCollection}
+                  onOpenAuth={() => openAuthModal('signin')}
+                  onOpenAccount={() => handleNavigate('account')}
                   onSelectFragrance={handleSelectFragrance}
                   onUpdateEntry={collection.updateShelfEntry}
                   onLogWear={collection.logShelfWear}
@@ -756,9 +783,16 @@ export default function App() {
 
               {activeView === 'account' && (
                 <AccountPortalBridgeView
+                  user={collection.authUser}
+                  profile={collection.authProfile}
+                  authMode={collection.authMode}
                   shelfCount={collection.shelf.length}
                   wishlistCount={collection.wishlist.length}
+                  totalWears={collection.shelf.reduce((s, e) => s + (e.wearCount || 0), 0)}
                   onNavigate={handleNavigate}
+                  onOpenAuth={(tab) => openAuthModal(tab || 'signin')}
+                  onSaveProfile={collection.saveProfile}
+                  onSignOut={collection.signOutAndResetLocal}
                 />
               )}
 
@@ -766,6 +800,9 @@ export default function App() {
                 <div className="mx-auto w-full max-w-[1320px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
                   <WishlistView
                     entries={collection.wishlist}
+                    authUser={collection.authUser}
+                    onOpenAuth={() => openAuthModal('signin')}
+                    onOpenAccount={() => handleNavigate('account')}
                     onSelectFragrance={handleSelectFragrance}
                     onUpdateNote={collection.updateWishlistNote}
                     onMoveToShelf={collection.moveWishlistToShelf}
@@ -878,6 +915,16 @@ export default function App() {
           onToggleWishlist={collection.toggleWishlist}
           onToggleShelf={collection.toggleShelf}
           onToggleCompare={collection.toggleCompare}
+          onUpdateShelfEntry={collection.updateShelfEntry}
+        />
+
+        <AuthModal
+          open={authModalOpen}
+          initialTab={authModalTab}
+          authMode={collection.authMode}
+          onClose={() => setAuthModalOpen(false)}
+          onAuthenticated={collection.completeAuthentication}
+          onRecoveryComplete={collection.clearRecoveryRequested}
         />
 
         <ReleaseSyncModal

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { isSafeExternalUrl } from '../lib/api';
 import type { FragranceImageRef } from '../types/fragrance';
 
@@ -9,6 +10,8 @@ interface FragranceImageFrameProps {
   size?: 'card' | 'detail' | 'thumb';
   tone?: 'light' | 'dark';
   variant?: 'frame' | 'spotlight';
+  interactiveTilt?: boolean;
+  cornerNote?: string | null;
 }
 
 function getMonogram(brandName: string, name: string): string {
@@ -34,7 +37,17 @@ export function FragranceImageFrame({
   brandName,
   image,
   size = 'card',
+  interactiveTilt = false,
+  cornerNote = null,
 }: FragranceImageFrameProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [tilt, setTilt] = useState<{ rx: number; ry: number; active: boolean }>({
+    rx: 0,
+    ry: 0,
+    active: false,
+  });
+
   const validUrl = image && isSafeExternalUrl(image.imageUrl) ? image.imageUrl : null;
   const candidateUrls = buildCandidateUrls(validUrl);
   const [urlIndex, setUrlIndex] = useState(0);
@@ -59,9 +72,48 @@ export function FragranceImageFrame({
     }
   };
 
+  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    if (!interactiveTilt || prefersReducedMotion || size !== 'card') return;
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({
+      rx: Number((-py * 6).toFixed(2)),
+      ry: Number((px * 6).toFixed(2)),
+      active: true,
+    });
+  };
+
+  const handleMouseLeave = () => {
+    if (tilt.active || tilt.rx !== 0 || tilt.ry !== 0) {
+      setTilt({ rx: 0, ry: 0, active: false });
+    }
+  };
+
+  const tiltTransform =
+    interactiveTilt && !prefersReducedMotion && size === 'card'
+      ? `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`
+      : undefined;
+
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-[2px] bg-[#EFECE4] ${
+      ref={containerRef}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={
+        tiltTransform
+          ? {
+              transform: tiltTransform,
+              transition: tilt.active
+                ? 'transform 90ms ease-out'
+                : 'transform 340ms cubic-bezier(0.16, 1, 0.3, 1)',
+            }
+          : undefined
+      }
+      className={`relative w-full overflow-hidden rounded-[2px] bg-[#EFECE4] will-change-transform ${
         size === 'thumb' ? 'aspect-square' : 'aspect-[4/5]'
       }`}
     >
@@ -85,7 +137,7 @@ export function FragranceImageFrame({
               ? 'p-1.5'
               : size === 'detail'
               ? 'p-6 sm:p-8'
-              : 'p-5 sm:p-6 group-hover:scale-[1.03]'
+              : 'p-5 sm:p-6 group-hover:scale-[1.045]'
           } ${loadState === 'loaded' ? 'opacity-100' : 'opacity-0'}`}
         />
       )}
@@ -132,6 +184,18 @@ export function FragranceImageFrame({
               Indexed without bottle imagery.
             </span>
           )}
+        </div>
+      )}
+
+      {cornerNote && size === 'card' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-2 left-2 right-2 flex items-center justify-between border border-[rgba(28,26,23,0.14)] bg-[#FAF8F5]/95 px-2.5 py-1.5 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
+        >
+          <span className="truncate font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#8C5A32]">
+            {cornerNote}
+          </span>
+          <span className="shrink-0 font-mono-tabular text-[10px] text-[#635D54]">Inspect →</span>
         </div>
       )}
     </div>

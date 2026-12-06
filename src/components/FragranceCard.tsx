@@ -41,6 +41,10 @@ export function FragranceCard({
     return '';
   })();
 
+  const primaryMood = fragrance.mainAccords[0]
+    ? `${fragrance.mainAccords[0]}${fragrance.mainAccords[1] ? ` · ${fragrance.mainAccords[1]}` : ''}`
+    : scento?.detail.family || null;
+
   const hasActiveState = isOnShelf || isWishlisted || isCompared;
 
   return (
@@ -55,6 +59,8 @@ export function FragranceCard({
           brandName={fragrance.brandName}
           image={fragrance.image}
           size="card"
+          interactiveTilt
+          cornerNote={primaryMood}
         />
 
         <div className="mt-3.5">

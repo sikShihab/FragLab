@@ -17,8 +17,10 @@ export async function runMigrations() {
     );
   }
 
-  const migrationPath = path.resolve(process.cwd(), 'supabase/migrations/001_fragrancelab_schema.sql');
-  const sql = await fs.readFile(migrationPath, 'utf8');
+  const migrationsDir = path.resolve(process.cwd(), 'supabase/migrations');
+  const entries = (await fs.readdir(migrationsDir))
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
 
   const pool = new Pool({
     connectionString: databaseUrl,
@@ -26,8 +28,11 @@ export async function runMigrations() {
   });
 
   try {
-    await pool.query(sql);
-    console.log('Applied migration: supabase/migrations/001_fragrancelab_schema.sql');
+    for (const file of entries) {
+      const sql = await fs.readFile(path.join(migrationsDir, file), 'utf8');
+      await pool.query(sql);
+      console.log(`Applied migration: supabase/migrations/${file}`);
+    }
   } finally {
     await pool.end();
   }

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   PolarAngleAxis,
   PolarGrid,
@@ -59,26 +59,32 @@ export function FragranceFingerprint({
   scento,
   accentHex = '#8C5A32',
 }: FragranceFingerprintProps) {
+  const [focusedAxis, setFocusedAxis] = useState<string | null>(null);
+
   const { radarData, pyramidStats } = useMemo(() => {
     const lowerAccords = fragrance.mainAccords.map((a) => a.toLowerCase());
-    const lowerNotes = fragrance.allNotes.map((n) => n.toLowerCase());
 
     const data = AXES.map((def) => {
       let score = 12;
-      lowerAccords.forEach((acc, idx) => {
+      const matchedAccords: string[] = [];
+      fragrance.mainAccords.forEach((origAcc, idx) => {
+        const acc = origAcc.toLowerCase();
         if (def.accordKeywords.some((k) => acc.includes(k))) {
           score += Math.max(18, 44 - idx * 6);
+          matchedAccords.push(origAcc);
         }
       });
 
-      const noteHits = def.noteKeywords.filter((k) =>
-        lowerNotes.some((n) => n.includes(k))
-      ).length;
-      score += Math.min(28, noteHits * 9);
+      const matchedNotes = fragrance.allNotes.filter((origNote) =>
+        def.noteKeywords.some((k) => origNote.toLowerCase().includes(k))
+      );
+      score += Math.min(28, matchedNotes.length * 9);
 
       return {
         axis: def.axis,
         score: Math.min(100, score),
+        matchedAccords: Array.from(new Set(matchedAccords)),
+        matchedNotes: Array.from(new Set(matchedNotes)),
       };
     });
 
@@ -89,6 +95,9 @@ export function FragranceFingerprint({
     const baseCount =
       fragrance.baseNotes.length || scento?.detail.pyramid?.base?.length || 0;
     const maxCount = Math.max(1, topCount, heartCount, baseCount);
+
+    // keep lowerAccords referenced cleanly if empty
+    void lowerAccords;
 
     return {
       radarData: data,
@@ -101,6 +110,9 @@ export function FragranceFingerprint({
   }, [fragrance, scento]);
 
   const inkStroke = accentHex === '#8C5A32' || !accentHex ? '#8C5A32' : accentHex;
+  const activeAxisDetail =
+    radarData.find((d) => d.axis === focusedAxis) ||
+    [...radarData].sort((a, b) => b.score - a.score)[0];
 
   return (
     <div className="border-y border-[rgba(28,26,23,0.12)] py-5 text-[#1C1A17]">
@@ -148,9 +160,9 @@ export function FragranceFingerprint({
                 name={fragrance.name}
                 dataKey="score"
                 stroke={inkStroke}
-                strokeWidth={1.5}
+                strokeWidth={1.6}
                 fill={inkStroke}
-                fillOpacity={0.14}
+                fillOpacity={0.16}
               />
             </RadarChart>
           </ResponsiveContainer>
@@ -188,9 +200,54 @@ export function FragranceFingerprint({
           )}
 
           <p className="pt-1 text-[11px] leading-relaxed text-[#8E867B]">
-            Plotted from listed accords and note-pyramid weight.
+            Select any axis below to inspect contributing accords and raw materials.
           </p>
         </div>
+      </div>
+
+      {/* Interactive Axis Inspector */}
+      <div className="mt-4 border-t border-[rgba(28,26,23,0.1)] pt-4">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
+          {radarData.map((row) => {
+            const selected = activeAxisDetail?.axis === row.axis;
+            return (
+              <button
+                key={row.axis}
+                type="button"
+                onMouseEnter={() => setFocusedAxis(row.axis)}
+                onClick={() => setFocusedAxis(row.axis)}
+                className={`flex flex-col rounded-[2px] border px-2.5 py-2 text-left transition-colors ${
+                  selected
+                    ? 'border-[#8C5A32] bg-[#EFECE4] text-[#1C1A17]'
+                    : 'border-[rgba(28,26,23,0.12)] bg-[#FAF8F5] text-[#635D54] hover:border-[#8C5A32]'
+                }`}
+              >
+                <span className="truncate text-[10px] font-medium uppercase tracking-wider">
+                  {row.axis}
+                </span>
+                <span className="mt-0.5 font-mono-tabular text-xs font-semibold text-[#8C5A32]">
+                  {row.score}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {activeAxisDetail && (
+          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 text-xs text-[#635D54]">
+            <span>
+              <span className="font-semibold text-[#1C1A17]">{activeAxisDetail.axis}:</span>{' '}
+              {activeAxisDetail.matchedNotes.length > 0
+                ? `Anchored by ${activeAxisDetail.matchedNotes.slice(0, 5).join(', ')}`
+                : activeAxisDetail.matchedAccords.length > 0
+                ? `Driven by ${activeAxisDetail.matchedAccords.join(', ')}`
+                : 'Background trace only in listed notes'}
+            </span>
+            <span className="font-mono-tabular text-[11px] text-[#8E867B]">
+              {activeAxisDetail.score} / 100
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

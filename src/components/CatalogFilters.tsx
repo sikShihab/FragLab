@@ -1,5 +1,7 @@
 import { Plus, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
+import { FL_EASE } from '../lib/environments';
 import type { CatalogFacets, CatalogQueryFilters } from '../types/fragrance';
 
 interface CatalogFiltersProps {
@@ -438,18 +440,27 @@ export function CatalogFilters({
       )}
 
       {/* Slide-Over Progressive Filter Drawer */}
-      {drawerOpen && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-[#1C1A17]/35 backdrop-blur-[2px]"
-          onClick={() => setDrawerOpen(false)}
-        >
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label="Refine archive filters"
-            className="flex h-full w-full max-w-md flex-col border-l border-[rgba(28,26,23,0.14)] bg-[#FAF8F5] text-[#1C1A17]"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {drawerOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-50 flex justify-end bg-[#1C1A17]/35 backdrop-blur-[2px]"
+            onClick={() => setDrawerOpen(false)}
           >
+            <motion.aside
+              role="dialog"
+              aria-modal="true"
+              aria-label="Refine archive filters"
+              initial={{ x: 36, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: 28, opacity: 0 }}
+              transition={{ duration: 0.22, ease: FL_EASE }}
+              className="flex h-full w-full max-w-md flex-col border-l border-[rgba(28,26,23,0.14)] bg-[#FAF8F5] text-[#1C1A17]"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center justify-between border-b border-[rgba(28,26,23,0.12)] px-6 py-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8C5A32]">
@@ -914,9 +925,10 @@ export function CatalogFilters({
                 Apply Filters
               </button>
             </div>
-          </aside>
-        </div>
-      )}
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

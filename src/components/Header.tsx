@@ -1,4 +1,4 @@
-import { Menu, Search, X } from 'lucide-react';
+import { Menu, Search, User, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { FL_EASE } from '../lib/environments';
@@ -9,6 +9,7 @@ interface HeaderProps {
   onNavigate: (view: AppView) => void;
   onOpenPalette: () => void;
   onExploreRecentReleases: () => void;
+  onOpenAuth: () => void;
   isAuthenticated?: boolean;
   userDisplayName?: string | null;
   wishlistCount: number;
@@ -35,7 +36,7 @@ const PRIMARY_LINKS: { id: AppView; label: string; activeViews: AppView[] }[] = 
   {
     id: 'shelf',
     label: 'My Shelf',
-    activeViews: ['shelf', 'wishlist', 'journal', 'profile', 'dashboard', 'account'],
+    activeViews: ['shelf', 'wishlist', 'journal', 'profile', 'dashboard'],
   },
 ];
 
@@ -44,6 +45,9 @@ export function Header({
   onNavigate,
   onOpenPalette,
   onExploreRecentReleases,
+  onOpenAuth,
+  isAuthenticated = false,
+  userDisplayName = null,
   wishlistCount,
   shelfCount,
   compareCount,
@@ -65,9 +69,13 @@ export function Header({
     onNavigate(view);
   };
 
+  const compactAccountLabel = isAuthenticated
+    ? (userDisplayName || 'Account').trim().slice(0, 14)
+    : 'Sign In';
+
   return (
     <header className="sticky top-0 z-40 h-[68px] border-b border-[rgba(28,26,23,0.12)] bg-[#F7F4EF]/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-full max-w-[1320px] items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-full max-w-[1320px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-6 lg:px-8">
         {/* Zone 1: Brand Wordmark */}
         <button
           type="button"
@@ -83,7 +91,7 @@ export function Header({
         </button>
 
         {/* Zone 2: Four Clean Single-Line Navigation Links */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-8 lg:flex">
+        <nav aria-label="Primary navigation" className="hidden items-center gap-7 lg:flex xl:gap-8">
           {PRIMARY_LINKS.map((link) => {
             const isActive = link.activeViews.includes(activeView);
             return (
@@ -110,17 +118,17 @@ export function Header({
           })}
         </nav>
 
-        {/* Zone 3: Search Trigger & Shelf Counter */}
-        <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+        {/* Zone 3: Search Trigger, Shelf Counter & Account Control */}
+        <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={onOpenPalette}
             aria-label="Open quick search"
             title="Search archive (⌘K)"
-            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[2px] border border-[rgba(28,26,23,0.14)] bg-[#FAF8F5] px-3 text-xs text-[#635D54] whitespace-nowrap transition-colors hover:border-[#8C5A32] hover:text-[#1C1A17] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C5A32]"
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[2px] border border-[rgba(28,26,23,0.14)] bg-[#FAF8F5] px-2.5 text-xs text-[#635D54] whitespace-nowrap transition-colors hover:border-[#8C5A32] hover:text-[#1C1A17] sm:px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C5A32]"
           >
             <Search className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
-            <span className="hidden sm:inline">Search</span>
+            <span className="hidden md:inline">Search</span>
             <kbd className="font-mono-tabular text-[11px] text-[#8E867B]">⌘K</kbd>
           </button>
 
@@ -139,6 +147,22 @@ export function Header({
               Saved{' '}
               <span className="font-mono-tabular text-[#1C1A17]">{wishlistCount}</span>
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={isAuthenticated ? () => handleNav('account') : onOpenAuth}
+            aria-label={isAuthenticated ? 'Open collector profile & account' : 'Sign in to FragranceLab'}
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C5A32] ${
+              activeView === 'account'
+                ? 'border-[#8C5A32] bg-[#EFECE4] text-[#8C5A32]'
+                : isAuthenticated
+                ? 'border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] text-[#1C1A17] hover:border-[#8C5A32]'
+                : 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5] hover:bg-[#734826]'
+            }`}
+          >
+            <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{compactAccountLabel}</span>
           </button>
 
           <button
@@ -162,7 +186,7 @@ export function Header({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.18, ease: FL_EASE }}
-            className="border-b border-[rgba(28,26,23,0.12)] bg-[#FAF8F5] px-4 py-5 lg:hidden"
+            className="overflow-hidden border-b border-[rgba(28,26,23,0.12)] bg-[#FAF8F5] px-4 py-5 lg:hidden"
           >
             <div className="mx-auto max-w-[1320px] space-y-4">
               <div className="grid grid-cols-2 gap-2">
@@ -221,6 +245,17 @@ export function Header({
                   className="py-1 hover:text-[#8C5A32]"
                 >
                   Wishlist ({wishlistCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    if (isAuthenticated) handleNav('account');
+                    else onOpenAuth();
+                  }}
+                  className="py-1 font-medium text-[#8C5A32] hover:underline"
+                >
+                  {isAuthenticated ? 'Collector Profile' : 'Sign In / Join'}
                 </button>
               </div>
             </div>

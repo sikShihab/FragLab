@@ -5,6 +5,7 @@ import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { importCatalogToSqlite, isSqliteReady } from './scripts/lib/sqlite-catalog.mjs';
 import { askRouter } from './server/routes/ask.js';
+import { authRouter } from './server/routes/auth.js';
 import { catalogRouter } from './server/routes/catalog.js';
 import { scentoRouter } from './server/routes/scento.js';
 import { syncRouter } from './server/routes/sync.js';
@@ -33,6 +34,7 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
+  app.use('/api', authRouter);
   app.use('/api', catalogRouter);
   app.use('/api', askRouter);
   app.use('/api', scentoRouter);

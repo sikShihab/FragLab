@@ -3,6 +3,7 @@ import {
   getCatalogFacets,
   getCatalogStatus,
   getFragranceDetailById,
+  getFragrancesByIds,
   queryCatalogPage,
 } from '../db.js';
 import type { CatalogSearchParams } from '../types.js';
@@ -98,6 +99,19 @@ catalogRouter.get('/fragrances/:id', async (req, res) => {
   } catch (err) {
     res.status(500).json({
       error: 'Failed to fetch fragrance details.',
+      detail: err instanceof Error ? err.message : 'Unknown error',
+    });
+  }
+});
+
+catalogRouter.post('/fragrances/batch', async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
+    const items = await getFragrancesByIds(ids);
+    res.json({ items });
+  } catch (err) {
+    res.status(500).json({
+      error: 'Failed to fetch fragrance batch.',
       detail: err instanceof Error ? err.message : 'Unknown error',
     });
   }

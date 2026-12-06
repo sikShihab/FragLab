@@ -24,9 +24,18 @@ import {
   YAxis,
 } from 'recharts';
 import { getFragranceAtmosphere } from '../lib/atmosphere';
-import type { AppView, Fragrance, ShelfEntry, WishlistEntry } from '../types/fragrance';
+import type {
+  AppView,
+  AuthMode,
+  AuthUser,
+  Fragrance,
+  ShelfEntry,
+  UserProfile,
+  WishlistEntry,
+} from '../types/fragrance';
 import { FragranceFingerprint } from './FragranceFingerprint';
 import { FragranceImageFrame } from './FragranceImageFrame';
+import { ProfilePanel } from './ProfilePanel';
 import { ScentWheel } from './ScentWheel';
 
 interface EnvironmentBridgeProps {
@@ -886,36 +895,95 @@ export function CollectionAnalyticsView({
 }
 
 export function AccountPortalBridgeView({
+  user,
+  profile,
+  authMode,
   shelfCount,
   wishlistCount,
+  totalWears,
   onNavigate,
+  onOpenAuth,
+  onSaveProfile,
+  onSignOut,
 }: {
+  user: AuthUser | null;
+  profile: UserProfile | null;
+  authMode: AuthMode;
   shelfCount: number;
   wishlistCount: number;
+  totalWears: number;
   onNavigate: (view: AppView) => void;
+  onOpenAuth: (tab?: 'signin' | 'signup') => void;
+  onSaveProfile: (
+    patch: Partial<
+      Pick<
+        UserProfile,
+        'username' | 'displayName' | 'bio' | 'preferredClimate' | 'favoriteFamilies' | 'avatarUrl'
+      >
+    >
+  ) => Promise<UserProfile | null>;
+  onSignOut: () => Promise<void>;
 }) {
+  if (user) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-10 text-[#1C1A17] sm:px-6 sm:py-12">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[rgba(28,26,23,0.12)] pb-5">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8C5A32]">
+              Account &amp; Dossier
+            </p>
+            <h1 className="mt-1 font-display text-4xl font-semibold text-[#1C1A17]">
+              Collector Profile
+            </h1>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('shelf')}
+              className="inline-flex min-h-[38px] items-center gap-2 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-4 text-xs font-semibold text-[#1C1A17] hover:border-[#8C5A32]"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
+              <span>Open My Shelf</span>
+            </button>
+          </div>
+        </div>
+
+        <ProfilePanel
+          user={user}
+          profile={profile}
+          authMode={authMode}
+          shelfCount={shelfCount}
+          wishlistCount={wishlistCount}
+          totalWears={totalWears}
+          onSaveProfile={onSaveProfile}
+          onSignOut={onSignOut}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-xl px-4 py-14 text-[#1C1A17] sm:px-6">
       <div className="rounded-[2px] border border-[rgba(28,26,23,0.14)] bg-[#FAF8F5] p-7 sm:p-10">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8C5A32]">
-          Local Storage &amp; Shelf
+          Collector Account
         </p>
         <h1 className="mt-2 font-display text-3xl font-semibold text-[#1C1A17] sm:text-4xl">
-          FragranceLab Wardrobe
+          Preserve Your Perfume Archive
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#635D54]">
-          Your shelf, decants, wear logs, and sampling wishlist are stored directly in your browser without requiring an account.
+          Sign in or create an individual collector account so your owned bottles, decants, batch codes, wear logs, and sampling wishlist stay safely persisted in the database—even after you sign out.
         </p>
 
         <dl className="mt-6 grid grid-cols-2 gap-3 border-y border-[rgba(28,26,23,0.12)] bg-[#EFECE4]/60 p-4 text-xs">
           <div>
-            <dt className="uppercase tracking-wider text-[#8E867B]">On Shelf</dt>
+            <dt className="uppercase tracking-wider text-[#8E867B]">Guest Shelf</dt>
             <dd className="mt-1 font-mono-tabular text-lg font-semibold text-[#1C1A17]">
               {shelfCount}
             </dd>
           </div>
           <div>
-            <dt className="uppercase tracking-wider text-[#8E867B]">Saved Wishlist</dt>
+            <dt className="uppercase tracking-wider text-[#8E867B]">Guest Wishlist</dt>
             <dd className="mt-1 font-mono-tabular text-lg font-semibold text-[#1C1A17]">
               {wishlistCount}
             </dd>
@@ -925,18 +993,25 @@ export function AccountPortalBridgeView({
         <div className="mt-7 flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={() => onNavigate('shelf')}
+            onClick={() => onOpenAuth('signin')}
             className="inline-flex min-h-[42px] items-center gap-2 rounded-[2px] bg-[#8C5A32] px-5 text-xs font-semibold uppercase tracking-[0.12em] text-[#FAF8F5] hover:bg-[#734826]"
           >
-            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Open My Shelf</span>
+            <span>Sign In</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
-            onClick={() => onNavigate('catalog')}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-5 text-xs font-semibold text-[#1C1A17] hover:border-[#8C5A32]"
+            onClick={() => onOpenAuth('signup')}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-5 text-xs font-semibold uppercase tracking-[0.12em] text-[#1C1A17] hover:border-[#8C5A32]"
           >
-            <span>Return to Archive</span>
+            <span>Create Account</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('shelf')}
+            className="inline-flex min-h-[42px] items-center gap-2 px-3 text-xs font-medium text-[#635D54] hover:text-[#1C1A17]"
+          >
+            <span>Open My Shelf</span>
           </button>
         </div>
       </div>
