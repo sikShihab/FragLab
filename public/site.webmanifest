@@ -1,0 +1,31 @@
+{
+  "name": "FragranceLab — Fragrance Intelligence Platform",
+  "short_name": "FragranceLab",
+  "description": "Discover, collect, compare and understand fragrances with personal collection intelligence.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0A0A0B",
+  "theme_color": "#0A0A0B",
+  "icons": [
+    {
+      "src": "/assets/aistudio/android-chrome-192x192_9bc857c2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/aistudio/android-chrome-512x512_110616df.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/aistudio/maskable-icon-512x512_a4bb6f11.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+import { Router } from 'express';
+import {
+  getCatalogFacets,
+  getCatalogStatus,
+  getFragranceDetailById,
+  queryCatalogPage,
+} from '../db.js';
+import type { CatalogSearchParams } from '../types.js';
+
+export const catalogRouter = Router();
+
+catalogRouter.get('/status', async (_req, res) => {
+  try {
+    const status = await getCatalogStatus();
+    res.json(status);
+  } catch (err) {
+    res.status(500).json({
+      error: 'Failed to inspect catalog status.',
+      detail: err instanceof Error ? err.message : 'Unknown error',
+    });
+  }
+});
+
+catalogRouter.get('/filters', async (_req, res) => {
+  try {
+    const facets = await getCatalogFacets();
+    res.json(facets);
+  } catch (err) {
+    res.status(500).json({
+      error: 'Failed to load catalog filters.',
+      detail: err instanceof Error ? err.message : 'Unknown error',
+    });
+  }
+});
+
+catalogRouter.get('/catalog', async (req, res) => {
+  try {
+    const pageRaw = Number.parseInt(String(req.query.page || '1'), 10);
+    const pageSizeRaw = Number.parseInt(String(req.query.pageSize || '24'), 10);
+    const yearMinRaw = req.query.yearMin ? Number.parseInt(String(req.query.yearMin), 10) : undefined;
+    const yearMaxRaw = req.query.yearMax ? Number.parseInt(String(req.query.yearMax), 10) : undefined;
+    const minRatingRaw = req.query.minRating ? Number.parseFloat(String(req.query.minRating)) : undefined;
+    const minVotesRaw = req.query.minVotes ? Number.parseInt(String(req.query.minVotes), 10) : undefined;
+
+    const rawNotesParam = typeof req.query.notes === 'string' ? req.query.notes : '';
+    const notesList = rawNotesParam
+      .split(',')
+      .map((n) => n.trim())
+      .filter(Boolean);
+
+    const allowedSorts = new Set(['rating_desc', 'rating_count_desc', 'year_desc', 'year_asc', 'name_asc']);
+    const sortParam = typeof req.query.sort === 'string' && allowedSorts.has(req.query.sort)
+      ? (req.query.sort as CatalogSearchParams['sort'])
+      : 'rating_count_desc';
+
+    const params: CatalogSearchParams = {
+      q: typeof req.query.q === 'string' ? req.query.q : undefined,
+      brand: typeof req.query.brand === 'string' ? req.query.brand : undefined,
+      perfumer: typeof req.query.perfumer === 'string' ? req.query.perfumer : undefined,
+      country: typeof req.query.country === 'string' ? req.query.country : undefined,
+      gender: typeof req.query.gender === 'string' ? req.query.gender : undefined,
+      accord: typeof req.query.accord === 'string' ? req.query.accord : undefined,
+      note: typeof req.query.note === 'string' ? req.query.note : undefined,
+      notes: notesList.length > 0 ? notesList : undefined,
+      yearMin: Number.isFinite(yearMinRaw) ? yearMinRaw : undefined,
+      yearMax: Number.isFinite(yearMaxRaw) ? yearMaxRaw : undefined,
+      minRating: Number.isFinite(minRatingRaw) ? minRatingRaw : undefined,
+      minVotes: Number.isFinite(minVotesRaw) ? minVotesRaw : undefined,
+      hasImage: req.query.hasImage === 'true',
+      sort: sortParam,
+      page: Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1,
+      pageSize: Number.isFinite(pageSizeRaw) && pageSizeRaw > 0 ? Math.min(60, pageSizeRaw) : 24,
+    };
+
+    const result = await queryCatalogPage(params);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({
+      error: 'Failed to query catalog.',
+      detail: err instanceof Error ? err.message : 'Unknown error',
+    });
+  }
+});
+
+catalogRouter.get('/fragrances/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    if (!id) {
+      res.status(400).json({ error: 'Fragrance ID is required.' });
+      return;
+    }
+    const detail = await getFragranceDetailById(id);
+    if (!detail.fragrance) {
+      res.status(404).json({ error: 'Fragrance not found in the indexed catalog.' });
+      return;
+    }
+    res.json(detail);
+  } catch (err) {
+    res.status(500).json({
+      error: 'Failed to fetch fragrance details.',
+      detail: err instanceof Error ? err.message : 'Unknown error',
+    });
+  }
+});

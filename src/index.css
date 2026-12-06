@@ -1,0 +1,70 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    /* Core Warm Editorial Paper & Ink Design System */
+    --bg-canvas: #F7F4EF;
+    --bg-surface: #EFECE4;
+    --bg-elevated: #FAF8F5;
+    --text-primary: #1C1A17;
+    --text-secondary: #635D54;
+    --text-muted: #8E867B;
+    --border-hairline: rgba(28, 26, 23, 0.12);
+    --border-hairline-strong: rgba(28, 26, 23, 0.24);
+    --accent-primary: #8C5A32;
+    --accent-primary-hover: #734826;
+    --accent-soft: #B58863;
+
+    /* Archival Botanical Chart Tokens (Ochre, Sage, Cedar, Slate, Amber) */
+    --chart-ochre: #B5894C;
+    --chart-sage: #6C8070;
+    --chart-cedar: #8C5A32;
+    --chart-slate: #677A82;
+    --chart-rose: #9E7370;
+    --chart-amber: #A66E3E;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.font-display {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-mono-tabular {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle horizontal track scrollbar polish */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
