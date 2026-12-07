@@ -1,7 +1,7 @@
-import { BookOpen, Compass, ExternalLink, RefreshCw, Scale, Search, SearchX } from 'lucide-react';
+import { BookOpen, Compass, ExternalLink, Scale, Search, SearchX } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import { AskView } from './components/AskView';
 import { AuthModal, type AuthModalTab } from './components/AuthModal';
 import { CatalogFilters } from './components/CatalogFilters';
@@ -25,7 +25,6 @@ import { FragranceDetailModal } from './components/FragranceDetailModal';
 import { Header } from './components/Header';
 import { HomeView } from './components/HomeView';
 import { PaginationBar } from './components/PaginationBar';
-import { ReleaseSyncModal } from './components/ReleaseSyncModal';
 import { ShelfView } from './components/ShelfView';
 import { WishlistView } from './components/WishlistView';
 import { useCollectionStore } from './hooks/useCollectionStore';
@@ -37,10 +36,18 @@ import {
   fetchScentoPortraitsBatch,
   fetchScentoSearch,
   isSafeExternalUrl,
+  triggerAutoBrowserSync,
 } from './lib/api';
-import { ALL_APP_VIEWS, getEnvironmentForView } from './lib/environments';
+import {
+  ALL_APP_VIEWS,
+  applyThemeMode,
+  getEnvironmentForView,
+  THEME_STORAGE_KEY,
+  type ThemeMode,
+} from './lib/environments';
 import type {
   AppView,
+  CatalogCategory,
   CatalogFacets,
   CatalogQueryFilters,
   CatalogStatus,
@@ -55,6 +62,7 @@ const DEFAULT_FILTERS: CatalogQueryFilters = {
   perfumer: '',
   country: '',
   gender: 'all',
+  category: 'all',
   accord: '',
   note: '',
   notes: [],
@@ -93,11 +101,31 @@ export default function App() {
   const [selectedFragrance, setSelectedFragrance] = useState<Fragrance | null>(null);
   const [scentoById, setScentoById] = useState<Record<string, ScentoPortrait>>({});
   const [scentoSearch, setScentoSearch] = useState<ScentoSearchResponse | null>(null);
-  const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<AuthModalTab>('signin');
   const [syncRefreshSeq, setSyncRefreshSeq] = useState(0);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
+    if (typeof window === 'undefined') return 'warm';
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'warm' || saved === 'light' || saved === 'dark') {
+        return saved;
+      }
+    } catch {
+      // ignore storage access issues
+    }
+    return 'warm';
+  });
+
+  useEffect(() => {
+    applyThemeMode(themeMode);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, themeMode);
+    } catch {
+      // ignore storage write issues
+    }
+  }, [themeMode]);
 
   const collection = useCollectionStore();
 
@@ -157,6 +185,32 @@ export default function App() {
     refreshStatusAndFacets();
   }, [refreshStatusAndFacets]);
 
+  // Automatic background sync on browser load/refresh (no manual button needed)
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      triggerAutoBrowserSync()
+        .then((res) => {
+          if (cancelled) return;
+          const added = res.result?.imported ?? 0;
+          if (added > 0) {
+            refreshStatusAndFacets();
+            setSyncRefreshSeq((n) => n + 1);
+            toast.success(
+              `Added ${added} new ${added === 1 ? 'release' : 'releases'} to archive`
+            );
+          }
+        })
+        .catch(() => {
+          // silent background fallback
+        });
+    }, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [refreshStatusAndFacets]);
+
   const notesKey = filters.notes.join('|');
 
   useEffect(() => {
@@ -188,6 +242,7 @@ export default function App() {
     filters.perfumer,
     filters.country,
     filters.gender,
+    filters.category,
     filters.accord,
     filters.note,
     notesKey,
@@ -324,33 +379,40 @@ export default function App() {
     [syncViewInUrl]
   );
 
+  const handleExploreCategory = useCallback(
+    (category: CatalogCategory) => {
+      setFilters({
+        ...DEFAULT_FILTERS,
+        category,
+        sort: category === 'trending' ? 'trending' : 'rating_count_desc',
+        page: 1,
+      });
+      setDebouncedQuery('');
+      setActiveView('catalog');
+      syncViewInUrl('catalog');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [syncViewInUrl]
+  );
+
   const handleExploreRecentReleases = useCallback(() => {
-    setFilters({
-      ...DEFAULT_FILTERS,
-      yearMin: '2025',
-      sort: 'year_desc',
-      page: 1,
-    });
-    setDebouncedQuery('');
-    setActiveView('catalog');
-    syncViewInUrl('catalog');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [syncViewInUrl]);
+    handleExploreCategory('trending');
+  }, [handleExploreCategory]);
 
   const dbTotalCount = status?.totalFragrances ?? 0;
   const dbBrandCount = status?.totalBrands ?? 0;
-  const dbImageCount = status?.totalImageReferences ?? 0;
   const env = getEnvironmentForView(activeView);
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`min-h-screen flex flex-col bg-[#F7F4EF] text-[#1C1A17] ${env.shellClass}`}>
+      <div className={`min-h-screen flex flex-col transition-colors duration-300 ${env.shellClass}`}>
         <Header
           activeView={activeView}
           onNavigate={handleNavigate}
           onOpenPalette={() => setPaletteOpen(true)}
           onExploreRecentReleases={handleExploreRecentReleases}
           onOpenAuth={() => openAuthModal('signin')}
+          themeMode={themeMode}
           isAuthenticated={Boolean(collection.authUser)}
           userDisplayName={
             collection.authProfile?.displayName ||
@@ -378,12 +440,12 @@ export default function App() {
                   shelfCount={collection.shelf.length}
                   wishlistCount={collection.wishlist.length}
                   compareCount={collection.compare.length}
+                  refreshSeq={syncRefreshSeq}
                   onNavigate={handleNavigate}
                   onOpenPalette={() => setPaletteOpen(true)}
-                  onOpenSync={() => setSyncModalOpen(true)}
                   onSelectFragrance={handleSelectFragrance}
                   onExploreAccord={handleExploreAccord}
-                  onExploreRecentReleases={handleExploreRecentReleases}
+                  onExploreCategory={handleExploreCategory}
                 />
               )}
 
@@ -407,6 +469,7 @@ export default function App() {
                   authUser={collection.authUser}
                   authProfile={collection.authProfile}
                   syncingCollection={collection.syncingCollection}
+                  themeMode={themeMode}
                   onOpenAuth={() => openAuthModal('signin')}
                   onOpenAccount={() => handleNavigate('account')}
                   onSelectFragrance={handleSelectFragrance}
@@ -442,91 +505,45 @@ export default function App() {
 
               {activeView === 'catalog' && (
                 <div className="mx-auto w-full max-w-[1320px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-                  {/* Editorial Archive Header */}
-                  <section className="mb-8 border-b border-[rgba(28,26,23,0.12)] pb-7">
-                    <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-                      <div className="max-w-2xl">
-                        <p className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#8C5A32]">
-                          Olfactory Encyclopedia
+                  <section className="mb-6 pb-4">
+                    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+                      <div>
+                        <p className="font-mono-tabular text-[11px] font-medium tracking-[0.2em] uppercase text-[var(--accent-primary)]">
+                          {dbTotalCount.toLocaleString()} Formulations · {dbBrandCount.toLocaleString()} Houses
                         </p>
-                        <h1 className="mt-1.5 font-display text-4xl font-semibold tracking-tight text-[#1C1A17] sm:text-5xl [text-wrap:balance]">
-                          The Fragrance Archive
+                        <h1 className="mt-1 font-display text-4xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-5xl">
+                          Archive
                         </h1>
-                        <p className="mt-2.5 max-w-[58ch] text-sm leading-relaxed text-[#635D54]">
-                          Search note pyramids, accord architecture, perfumers, and heritage houses across the indexed collection.
-                        </p>
                       </div>
 
-                      <div className="flex flex-col items-start gap-3 lg:items-end">
-                        <dl className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#635D54]">
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wider text-[#8E867B]">
-                              Formulations
-                            </dt>
-                            <dd className="mt-0.5 font-mono-tabular text-base font-semibold text-[#1C1A17]">
-                              {dbTotalCount.toLocaleString()}
-                            </dd>
-                          </div>
-                          <div className="h-7 w-px bg-[rgba(28,26,23,0.12)]" aria-hidden="true" />
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wider text-[#8E867B]">
-                              Houses
-                            </dt>
-                            <dd className="mt-0.5 font-mono-tabular text-base font-semibold text-[#1C1A17]">
-                              {dbBrandCount.toLocaleString()}
-                            </dd>
-                          </div>
-                          <div className="h-7 w-px bg-[rgba(28,26,23,0.12)]" aria-hidden="true" />
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wider text-[#8E867B]">
-                              Bottle Imagery
-                            </dt>
-                            <dd className="mt-0.5 font-mono-tabular text-base font-semibold text-[#1C1A17]">
-                              {dbImageCount.toLocaleString()}
-                            </dd>
-                          </div>
-                        </dl>
-
-                        <div className="flex flex-wrap items-center gap-4 text-xs">
-                          <button
-                            type="button"
-                            onClick={() => handleNavigate('discovery')}
-                            className="inline-flex items-center gap-1.5 font-medium text-[#635D54] transition-colors hover:text-[#8C5A32]"
-                          >
-                            <Compass className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
-                            <span>Scent Wheel</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleNavigate('compare')}
-                            className="inline-flex items-center gap-1.5 font-medium text-[#635D54] transition-colors hover:text-[#8C5A32]"
-                          >
-                            <Scale className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
-                            <span>
-                              Compare
-                              {collection.compare.length > 0
-                                ? ` (${collection.compare.length})`
-                                : ''}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPaletteOpen(true)}
-                            className="inline-flex items-center gap-1.5 font-medium text-[#635D54] transition-colors hover:text-[#1C1A17]"
-                          >
-                            <Search className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
-                            <span>Quick Jump</span>
-                            <kbd className="font-mono-tabular text-[10px] text-[#8E867B]">⌘K</kbd>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSyncModalOpen(true)}
-                            className="inline-flex items-center gap-1.5 font-medium text-[#635D54] transition-colors hover:text-[#8C5A32]"
-                          >
-                            <RefreshCw className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
-                            <span>Sync Releases</span>
-                          </button>
-                        </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => handleNavigate('discovery')}
+                          className="lg-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 font-medium"
+                        >
+                          <Compass className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                          <span>Scent Orbit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleNavigate('compare')}
+                          className="lg-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 font-medium"
+                        >
+                          <Scale className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                          <span>
+                            Compare
+                            {collection.compare.length > 0 ? ` (${collection.compare.length})` : ''}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPaletteOpen(true)}
+                          className="lg-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 font-medium"
+                        >
+                          <Search className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                          <kbd className="font-mono-tabular text-[10px] text-[var(--text-muted)]">⌘K</kbd>
+                        </button>
                       </div>
                     </div>
                   </section>
@@ -547,25 +564,25 @@ export default function App() {
                   {scentoSearch && scentoSearch.matches.length > 0 && (
                     <section
                       aria-label="Scento editorial matches"
-                      className="mb-8 border-y border-[rgba(28,26,23,0.12)] bg-[#EFECE4]/55 px-4 py-4 sm:px-5"
+                      className="lg-panel mb-8 rounded-2xl px-4 py-4 sm:px-5"
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <div>
-                          <h2 className="text-[11px] font-semibold tracking-wider uppercase text-[#635D54]">
+                          <h2 className="text-[11px] font-semibold tracking-wider uppercase text-[var(--text-secondary)]">
                             Scento Editorial Discovery
                           </h2>
                           {scentoSearch.lede && (
-                            <p className="mt-1 text-xs text-[#635D54]">{scentoSearch.lede}</p>
+                            <p className="mt-1 text-xs text-[var(--text-secondary)]">{scentoSearch.lede}</p>
                           )}
                         </div>
-                        <span className="text-[11px] text-[#8E867B]">Scento Perfume API</span>
+                        <span className="text-[11px] text-[var(--text-muted)]">Scento Perfume API</span>
                       </div>
 
                       <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         {scentoSearch.matches.slice(0, 4).map((match) => (
                           <div
                             key={match.slug}
-                            className="flex items-start justify-between gap-2 border-t border-[rgba(28,26,23,0.12)] pt-3"
+                            className="flex items-start justify-between gap-2 border-t border-[var(--border-hairline)] pt-3"
                           >
                             <button
                               type="button"
@@ -587,16 +604,16 @@ export default function App() {
                                   setDebouncedQuery(match.name);
                                 }
                               }}
-                              className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C5A32]"
+                              className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
                             >
-                              <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-[#635D54]">
+                              <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
                                 {match.house}
                               </p>
-                              <p className="truncate font-display text-lg font-semibold text-[#1C1A17] hover:text-[#8C5A32]">
+                              <p className="truncate font-display text-lg font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)]">
                                 {match.name}
                               </p>
                               {match.family && (
-                                <p className="truncate text-xs text-[#8C5A32]">{match.family}</p>
+                                <p className="truncate text-xs text-[var(--accent-primary)]">{match.family}</p>
                               )}
                             </button>
                             {isSafeExternalUrl(match.page) && (
@@ -605,7 +622,7 @@ export default function App() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label={`Open ${match.name} on Scento`}
-                                className="shrink-0 p-1 text-[#8E867B] hover:text-[#1C1A17]"
+                                className="shrink-0 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                               >
                                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                               </a>
@@ -619,7 +636,7 @@ export default function App() {
                   {catalogError && (
                     <div
                       role="alert"
-                      className="mb-6 rounded-[2px] border border-[rgba(122,46,29,0.3)] bg-[#FAF0EC] p-4 text-sm text-[#7A2E1D]"
+                      className="mb-6 rounded-2xl border border-[#7A2E1D]/30 bg-[#FAF0EC] p-4 text-sm text-[#7A2E1D] dark:bg-[#3A1E18] dark:text-[#F5B8AA]"
                     >
                       {catalogError}
                     </div>
@@ -633,40 +650,40 @@ export default function App() {
                     >
                       {Array.from({ length: 8 }).map((_, idx) => (
                         <div key={idx}>
-                          <div className="aspect-[4/5] w-full animate-pulse rounded-[2px] bg-[#EFECE4]" />
-                          <div className="mt-3.5 h-3 w-20 animate-pulse bg-[#EFECE4]" />
-                          <div className="mt-2 h-6 w-4/5 animate-pulse bg-[#EFECE4]" />
-                          <div className="mt-2 h-3 w-3/5 animate-pulse bg-[#EFECE4]" />
+                          <div className="aspect-[4/5] w-full animate-pulse rounded-2xl bg-[var(--bg-surface)]" />
+                          <div className="mt-3.5 h-3 w-20 animate-pulse rounded bg-[var(--bg-surface)]" />
+                          <div className="mt-2 h-6 w-4/5 animate-pulse rounded bg-[var(--bg-surface)]" />
+                          <div className="mt-2 h-3 w-3/5 animate-pulse rounded bg-[var(--bg-surface)]" />
                         </div>
                       ))}
                     </div>
                   ) : items.length === 0 ? (
-                    <div className="border-y border-[rgba(28,26,23,0.12)] bg-[#FAF8F5] px-6 py-16 text-center">
+                    <div className="lg-panel rounded-2xl px-6 py-16 text-center">
                       {dbTotalCount === 0 ? (
                         <>
-                          <BookOpen className="mx-auto h-8 w-8 text-[#8C5A32]" aria-hidden="true" />
-                          <h2 className="mt-3 font-display text-2xl font-semibold text-[#1C1A17]">
+                          <BookOpen className="mx-auto h-8 w-8 text-[var(--accent-primary)]" aria-hidden="true" />
+                          <h2 className="mt-3 font-display text-2xl font-semibold text-[var(--text-primary)]">
                             No Catalog Records Imported Yet
                           </h2>
-                          <p className="mx-auto mt-2 max-w-[54ch] text-sm leading-relaxed text-[#635D54]">
+                          <p className="mx-auto mt-2 max-w-[54ch] text-sm leading-relaxed text-[var(--text-secondary)]">
                             Configure <code className="font-mono-tabular">DATABASE_URL</code> and run{' '}
                             <code className="font-mono-tabular">npm run setup:catalog</code> to populate the archive.
                           </p>
                         </>
                       ) : (
                         <>
-                          <SearchX className="mx-auto h-8 w-8 text-[#8C5A32]" aria-hidden="true" />
-                          <h2 className="mt-3 font-display text-2xl font-semibold text-[#1C1A17]">
+                          <SearchX className="mx-auto h-8 w-8 text-[var(--accent-primary)]" aria-hidden="true" />
+                          <h2 className="mt-3 font-display text-2xl font-semibold text-[var(--text-primary)]">
                             No matching fragrances found
                           </h2>
-                          <p className="mx-auto mt-2 max-w-[46ch] text-sm text-[#635D54]">
+                          <p className="mx-auto mt-2 max-w-[46ch] text-sm text-[var(--text-secondary)]">
                             Adjust your search terms, year bounds, or accord filters to view more entries from the{' '}
                             {dbTotalCount.toLocaleString()}-fragrance archive.
                           </p>
                           <button
                             type="button"
                             onClick={handleResetFilters}
-                            className="mt-6 inline-flex min-h-[40px] items-center rounded-[2px] bg-[#8C5A32] px-5 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#FAF8F5] hover:bg-[#734826]"
+                            className="lg-btn-primary mt-6 inline-flex min-h-[40px] items-center px-6 py-2 text-xs font-semibold uppercase tracking-[0.12em]"
                           >
                             Clear All Filters
                           </button>
@@ -675,9 +692,9 @@ export default function App() {
                     </div>
                   ) : (
                     <>
-                      <div className="mb-5 flex items-center justify-between text-xs text-[#635D54]">
+                      <div className="mb-5 flex items-center justify-between text-xs text-[var(--text-secondary)]">
                         <p>
-                          <span className="font-mono-tabular font-semibold text-[#1C1A17]">
+                          <span className="font-mono-tabular font-semibold text-[var(--text-primary)]">
                             {total.toLocaleString()}
                           </span>{' '}
                           {total === 1 ? 'result' : 'results'} matching current criteria
@@ -789,6 +806,8 @@ export default function App() {
                   shelfCount={collection.shelf.length}
                   wishlistCount={collection.wishlist.length}
                   totalWears={collection.shelf.reduce((s, e) => s + (e.wearCount || 0), 0)}
+                  themeMode={themeMode}
+                  onChangeThemeMode={setThemeMode}
                   onNavigate={handleNavigate}
                   onOpenAuth={(tab) => openAuthModal(tab || 'signin')}
                   onSaveProfile={collection.saveProfile}
@@ -829,71 +848,93 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="border-t border-[rgba(28,26,23,0.12)] bg-[#EFECE4]/65 py-7 text-[#635D54]">
+        <footer className="border-t border-[var(--border-hairline)] bg-[var(--footer-bg)] py-7 text-[var(--text-secondary)]">
           <div className="mx-auto flex max-w-[1320px] flex-col items-center justify-between gap-4 px-4 text-xs sm:flex-row sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <img
-                src="/assets/aistudio/fragrancelab-horizontal-dark_9cfaef60.png"
+                src={
+                  themeMode === 'dark'
+                    ? '/assets/aistudio/fragrancelab-horizontal-white_e4f32a71.png'
+                    : '/assets/aistudio/fragrancelab-horizontal-dark_9cfaef60.png'
+                }
                 alt="FragranceLab"
                 className="h-5 w-auto object-contain opacity-90"
               />
               <span aria-hidden="true">·</span>
-              <span className="font-mono-tabular text-[#635D54]">
+              <span className="font-mono-tabular text-[var(--text-secondary)]">
                 {dbTotalCount.toLocaleString()} indexed fragrances
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-5">
+            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
               <button
                 type="button"
                 onClick={() => handleNavigate('catalog')}
-                className="whitespace-nowrap transition-colors hover:text-[#8C5A32]"
+                className="whitespace-nowrap transition-colors hover:text-[var(--accent-primary)]"
               >
                 Archive
               </button>
               <button
                 type="button"
                 onClick={() => handleNavigate('finder')}
-                className="whitespace-nowrap transition-colors hover:text-[#8C5A32]"
+                className="whitespace-nowrap transition-colors hover:text-[var(--accent-primary)]"
               >
                 Scent Finder
               </button>
               <button
                 type="button"
                 onClick={() => handleNavigate('ask')}
-                className="whitespace-nowrap transition-colors hover:text-[#8C5A32]"
+                className="whitespace-nowrap transition-colors hover:text-[var(--accent-primary)]"
               >
                 Perfumer AI
               </button>
               <button
                 type="button"
                 onClick={() => handleNavigate('shelf')}
-                className="whitespace-nowrap transition-colors hover:text-[#8C5A32]"
+                className="whitespace-nowrap transition-colors hover:text-[var(--accent-primary)]"
               >
                 My Shelf
               </button>
               <button
                 type="button"
                 onClick={() => handleNavigate('compare')}
-                className="whitespace-nowrap transition-colors hover:text-[#8C5A32]"
+                className="whitespace-nowrap transition-colors hover:text-[var(--accent-primary)]"
               >
                 Compare
               </button>
               <button
                 type="button"
-                onClick={() => setSyncModalOpen(true)}
-                className="whitespace-nowrap transition-colors hover:text-[#8C5A32]"
-              >
-                Sync Releases
-              </button>
-              <button
-                type="button"
                 onClick={() => setPaletteOpen(true)}
-                className="inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-[#8C5A32]"
+                className="inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-[var(--accent-primary)]"
               >
                 <span>Search</span>
                 <kbd className="font-mono-tabular text-[10px]">⌘K</kbd>
               </button>
+
+              <div
+                role="group"
+                aria-label="Color theme"
+                className="lg-pill-track inline-flex items-center gap-0.5 p-0.5"
+              >
+                {(['warm', 'light', 'dark'] as ThemeMode[]).map((mode) => {
+                  const active = themeMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setThemeMode(mode)}
+                      aria-pressed={active}
+                      className={`lg-pill px-2.5 py-1 text-[11px] font-medium capitalize ${
+                        active
+                          ? 'lg-pill-active text-[var(--text-primary)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </footer>
@@ -927,41 +968,29 @@ export default function App() {
           onRecoveryComplete={collection.clearRecoveryRequested}
         />
 
-        <ReleaseSyncModal
-          open={syncModalOpen}
-          onClose={() => setSyncModalOpen(false)}
-          onSynced={(queryHint) => {
-            refreshStatusAndFacets();
-            setSyncRefreshSeq((n) => n + 1);
-            if (queryHint) {
-              setFilters({ ...DEFAULT_FILTERS, q: queryHint, page: 1 });
-              setDebouncedQuery(queryHint);
-              setSyncModalOpen(false);
-            }
-          }}
-        />
-
         <CommandPalette
           open={paletteOpen}
           onOpenChange={setPaletteOpen}
           onNavigate={handleNavigate}
           onSelectFragrance={handleSelectFragrance}
           onSearchCatalog={handleSearchCatalog}
-          onOpenSync={() => setSyncModalOpen(true)}
+          onSelectCategory={handleExploreCategory}
           catalogBrands={facets.brands}
           onSelectBrand={handleSelectBrand}
+          themeMode={themeMode}
         />
 
         <Toaster
           position="bottom-right"
           toastOptions={{
             style: {
-              background: '#FAF8F5',
-              color: '#1C1A17',
-              border: '1px solid rgba(28,26,23,0.16)',
-              borderRadius: '2px',
+              background: 'var(--lg-panel-bg)',
+              color: 'var(--text-primary)',
+              border: '1px solid var(--lg-panel-border)',
+              backdropFilter: 'blur(20px)',
+              borderRadius: '16px',
               fontSize: '12px',
-              boxShadow: 'none',
+              boxShadow: 'var(--lg-shadow)',
             },
           }}
         />

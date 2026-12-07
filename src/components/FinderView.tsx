@@ -194,6 +194,7 @@ export function FinderView({
           perfumer: '',
           country: '',
           gender: genderPref,
+          category: 'all',
           accord: primaryAccord,
           note: '',
           notes: [],
@@ -213,6 +214,7 @@ export function FinderView({
               perfumer: '',
               country: '',
               gender: genderPref,
+              category: 'all',
               accord: secondaryAccord,
               note: '',
               notes: [],
@@ -319,29 +321,29 @@ export function FinderView({
   return (
     <section
       aria-labelledby="finder-heading"
-      className="min-h-[calc(100vh-68px)] bg-[#F7F4EF] text-[#1C1A17]"
+      className="min-h-[calc(100vh-68px)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
     >
       <div className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
         {step <= totalSteps ? (
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
             {/* Left Editorial Ledger + Raw Botanical Photograph */}
-            <aside className="flex flex-col justify-between border-b border-[rgba(28,26,23,0.12)] pb-8 lg:col-span-4 lg:border-r lg:border-b-0 lg:pr-10 lg:pb-0">
+            <aside className="flex flex-col justify-between border-b border-[var(--border-hairline)] pb-8 lg:col-span-4 lg:border-r lg:border-b-0 lg:pr-10 lg:pb-0">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8C5A32]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
                   Guided Consultation
                 </p>
                 <h1
                   id="finder-heading"
-                  className="mt-2 font-display text-4xl font-semibold leading-[1.08] text-[#1C1A17] sm:text-5xl [text-wrap:balance]"
+                  className="mt-2 font-display text-4xl font-semibold leading-[1.08] text-[var(--text-primary)] sm:text-5xl [text-wrap:balance]"
                 >
                   Scent Finder
                 </h1>
-                <p className="mt-3 text-sm leading-relaxed text-[#635D54]">
+                <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
                   Three concise steps matching climate, raw materials, and wearing setting against the indexed archive.
                 </p>
 
                 {/* Step Ledger */}
-                <ol className="mt-8 divide-y divide-[rgba(28,26,23,0.1)] border-y border-[rgba(28,26,23,0.12)]">
+                <ol className="mt-8 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
                   {STEP_LABELS.map((label, idx) => {
                     const num = idx + 1;
                     const active = step === num;
@@ -357,24 +359,24 @@ export function FinderView({
                             <span
                               className={`font-mono-tabular text-xs ${
                                 active
-                                  ? 'font-semibold text-[#8C5A32]'
+                                  ? 'font-semibold text-[var(--accent-primary)]'
                                   : completed
-                                  ? 'text-[#1C1A17]'
-                                  : 'text-[#8E867B]'
+                                  ? 'text-[var(--text-primary)]'
+                                  : 'text-[var(--text-muted)]'
                               }`}
                             >
                               {String(num).padStart(2, '0')}
                             </span>
                             <span
                               className={`text-xs font-medium ${
-                                active ? 'text-[#1C1A17]' : 'text-[#635D54]'
+                                active ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
                               }`}
                             >
                               {label}
                             </span>
                           </div>
                           {completed && (
-                            <Check className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
+                            <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                           )}
                         </button>
                       </li>
@@ -383,41 +385,41 @@ export function FinderView({
                 </ol>
 
                 {/* Live Brief Preview Dossier */}
-                <div className="mt-6 rounded-[2px] border border-[rgba(28,26,23,0.12)] bg-[#FAF8F5] p-4 text-xs">
-                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#8C5A32]">
+                <div className="lg-panel mt-6 rounded-2xl p-4 text-xs">
+                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[var(--accent-primary)]">
                     Live Brief
                   </p>
-                  <dl className="mt-2.5 space-y-1.5 text-[#635D54]">
+                  <dl className="mt-2.5 space-y-1.5 text-[var(--text-secondary)]">
                     <div className="flex justify-between gap-2">
-                      <dt className="text-[#8E867B]">Climate</dt>
-                      <dd className="text-right font-medium text-[#1C1A17]">
+                      <dt className="text-[var(--text-muted)]">Climate</dt>
+                      <dd className="text-right font-medium text-[var(--text-primary)]">
                         {WEATHER_OPTIONS.find((w) => w.id === weatherId)?.label}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-[#8E867B]">Families</dt>
-                      <dd className="text-right font-medium capitalize text-[#1C1A17]">
+                      <dt className="text-[var(--text-muted)]">Families</dt>
+                      <dd className="text-right font-medium capitalize text-[var(--text-primary)]">
                         {selectedStyles.join(' · ')}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-[#8E867B]">Occasion</dt>
-                      <dd className="text-right font-medium text-[#1C1A17]">
+                      <dt className="text-[var(--text-muted)]">Occasion</dt>
+                      <dd className="text-right font-medium text-[var(--text-primary)]">
                         {OCCASION_OPTIONS.find((o) => o.id === occasionId)?.label}
                       </dd>
                     </div>
                     {preferredNotes.length > 0 && (
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#8E867B]">Focus</dt>
-                        <dd className="text-right font-medium text-[#8C5A32]">
+                        <dt className="text-[var(--text-muted)]">Focus</dt>
+                        <dd className="text-right font-medium text-[var(--accent-primary)]">
                           {preferredNotes.join(', ')}
                         </dd>
                       </div>
                     )}
                     {avoidNotes.length > 0 && (
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#8E867B]">Excluded</dt>
-                        <dd className="text-right font-medium text-[#1C1A17]">
+                        <dt className="text-[var(--text-muted)]">Excluded</dt>
+                        <dd className="text-right font-medium text-[var(--text-primary)]">
                           {avoidNotes.join(', ')}
                         </dd>
                       </div>
@@ -427,7 +429,7 @@ export function FinderView({
               </div>
 
               <div className="mt-8 hidden lg:block">
-                <div className="overflow-hidden rounded-[2px] bg-[#EFECE4]">
+                <div className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
                   <img
                     src={finderBotanicalImg}
                     alt="Raw dried vetiver root, crushed green cardamom pods, and natural resin tears arranged on unbleached linen"
@@ -435,7 +437,7 @@ export function FinderView({
                     referrerPolicy="no-referrer"
                   />
                 </div>
-                <p className="mt-2 font-mono-tabular text-[11px] text-[#8E867B]">
+                <p className="mt-2 font-mono-tabular text-[11px] text-[var(--text-muted)]">
                   fig. 03 — Dried botanicals &amp; resin reference
                 </p>
               </div>
@@ -449,24 +451,24 @@ export function FinderView({
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: 0.2, ease: [0.25, 0.8, 0.25, 1] }}
                 >
                   {step === 1 && (
                     <div className="space-y-9">
                       <div>
-                        <p className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[#8C5A32]">
+                        <p className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[var(--accent-primary)]">
                           Step 01 · Climate &amp; Families
                         </p>
-                        <h2 className="mt-1.5 font-display text-3xl font-semibold text-[#1C1A17] sm:text-4xl [text-wrap:balance]">
+                        <h2 className="mt-1.5 font-display text-3xl font-semibold text-[var(--text-primary)] sm:text-4xl [text-wrap:balance]">
                           What weather and scent families feel natural?
                         </h2>
                       </div>
 
                       <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#635D54]">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
                           Air &amp; Climate
                         </p>
-                        <div className="mt-3 grid grid-cols-1 border-t border-l border-[rgba(28,26,23,0.12)] sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                           {WEATHER_OPTIONS.map((opt) => {
                             const active = weatherId === opt.id;
                             return (
@@ -475,32 +477,32 @@ export function FinderView({
                                 type="button"
                                 onClick={() => setWeatherId(opt.id)}
                                 aria-pressed={active}
-                                className={`flex flex-col justify-between border-r border-b border-[rgba(28,26,23,0.12)] p-4 text-left transition-colors ${
+                                className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 ${
                                   active
-                                    ? 'bg-[#FAF8F5] ring-1 ring-inset ring-[#8C5A32]'
-                                    : 'bg-transparent hover:bg-[#EFECE4]/60'
+                                    ? 'lg-panel border-[var(--accent-primary)] ring-1 ring-inset ring-[var(--accent-primary)]'
+                                    : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)]/45 hover:border-[var(--border-hairline-strong)] hover:bg-[var(--bg-elevated)]'
                                 }`}
                               >
                                 <div>
                                   <div className="flex items-center justify-between gap-2">
                                     <span
                                       className={`text-xs font-semibold ${
-                                        active ? 'text-[#8C5A32]' : 'text-[#1C1A17]'
+                                        active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
                                       }`}
                                     >
                                       {opt.label}
                                     </span>
                                     <span
-                                      className={`inline-flex h-4 w-4 items-center justify-center rounded-[2px] border ${
+                                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
                                         active
-                                          ? 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5]'
-                                          : 'border-[rgba(28,26,23,0.22)] text-transparent'
+                                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--lg-primary-text)]'
+                                          : 'border-[var(--border-hairline-strong)] text-transparent'
                                       }`}
                                     >
                                       <Check className="h-3 w-3" />
                                     </span>
                                   </div>
-                                  <p className="mt-2 text-xs leading-relaxed text-[#635D54]">
+                                  <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                                     {opt.description}
                                   </p>
                                 </div>
@@ -512,14 +514,14 @@ export function FinderView({
 
                       <div>
                         <div className="flex items-baseline justify-between gap-2">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#635D54]">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
                             Primary Families (Pick 1 or 2)
                           </p>
-                          <span className="font-mono-tabular text-[11px] text-[#8E867B]">
+                          <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
                             {selectedStyles.length} / 2 selected
                           </span>
                         </div>
-                        <div className="mt-3 grid grid-cols-2 border-t border-l border-[rgba(28,26,23,0.12)] sm:grid-cols-4">
+                        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                           {STYLE_OPTIONS.map((style) => {
                             const active = selectedStyles.includes(style.id);
                             return (
@@ -528,32 +530,32 @@ export function FinderView({
                                 type="button"
                                 onClick={() => toggleStyle(style.id)}
                                 aria-pressed={active}
-                                className={`flex min-h-[118px] flex-col justify-between border-r border-b border-[rgba(28,26,23,0.12)] p-4 text-left transition-colors ${
+                                className={`flex min-h-[118px] flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 ${
                                   active
-                                    ? 'bg-[#FAF8F5] ring-1 ring-inset ring-[#8C5A32]'
-                                    : 'bg-transparent hover:bg-[#EFECE4]/60'
+                                    ? 'lg-panel border-[var(--accent-primary)] ring-1 ring-inset ring-[var(--accent-primary)]'
+                                    : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)]/45 hover:border-[var(--border-hairline-strong)] hover:bg-[var(--bg-elevated)]'
                                 }`}
                               >
                                 <div>
                                   <div className="flex items-center justify-between gap-2">
                                     <span
                                       className={`text-xs font-semibold uppercase tracking-[0.12em] ${
-                                        active ? 'text-[#8C5A32]' : 'text-[#1C1A17]'
+                                        active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
                                       }`}
                                     >
                                       {style.label}
                                     </span>
                                     <span
-                                      className={`inline-flex h-4 w-4 items-center justify-center rounded-[2px] border ${
+                                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
                                         active
-                                          ? 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5]'
-                                          : 'border-[rgba(28,26,23,0.22)] text-transparent'
+                                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--lg-primary-text)]'
+                                          : 'border-[var(--border-hairline-strong)] text-transparent'
                                       }`}
                                     >
                                       <Check className="h-3 w-3" />
                                     </span>
                                   </div>
-                                  <p className="mt-2 text-xs leading-relaxed text-[#635D54]">
+                                  <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                                     {style.description}
                                   </p>
                                 </div>
@@ -568,19 +570,19 @@ export function FinderView({
                   {step === 2 && (
                     <div className="space-y-9">
                       <div>
-                        <p className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[#8C5A32]">
+                        <p className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[var(--accent-primary)]">
                           Step 02 · Materials &amp; Audience
                         </p>
-                        <h2 className="mt-1.5 font-display text-3xl font-semibold text-[#1C1A17] sm:text-4xl [text-wrap:balance]">
+                        <h2 className="mt-1.5 font-display text-3xl font-semibold text-[var(--text-primary)] sm:text-4xl [text-wrap:balance]">
                           Preferred audience &amp; raw notes to bring forward
                         </h2>
                       </div>
 
                       <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#635D54]">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
                           Wearing Profile
                         </p>
-                        <div className="mt-3 grid grid-cols-1 border-t border-l border-[rgba(28,26,23,0.12)] sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                           {PROFILE_OPTIONS.map((opt) => {
                             const active = genderPref === opt.id;
                             return (
@@ -589,32 +591,32 @@ export function FinderView({
                                 type="button"
                                 onClick={() => setGenderPref(opt.id)}
                                 aria-pressed={active}
-                                className={`flex flex-col justify-between border-r border-b border-[rgba(28,26,23,0.12)] p-4 text-left transition-colors ${
+                                className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 ${
                                   active
-                                    ? 'bg-[#FAF8F5] ring-1 ring-inset ring-[#8C5A32]'
-                                    : 'bg-transparent hover:bg-[#EFECE4]/60'
+                                    ? 'lg-panel border-[var(--accent-primary)] ring-1 ring-inset ring-[var(--accent-primary)]'
+                                    : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)]/45 hover:border-[var(--border-hairline-strong)] hover:bg-[var(--bg-elevated)]'
                                 }`}
                               >
                                 <div>
                                   <div className="flex items-center justify-between gap-2">
                                     <span
                                       className={`text-xs font-semibold ${
-                                        active ? 'text-[#8C5A32]' : 'text-[#1C1A17]'
+                                        active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
                                       }`}
                                     >
                                       {opt.label}
                                     </span>
                                     <span
-                                      className={`inline-flex h-4 w-4 items-center justify-center rounded-[2px] border ${
+                                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
                                         active
-                                          ? 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5]'
-                                          : 'border-[rgba(28,26,23,0.22)] text-transparent'
+                                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--lg-primary-text)]'
+                                          : 'border-[var(--border-hairline-strong)] text-transparent'
                                       }`}
                                     >
                                       <Check className="h-3 w-3" />
                                     </span>
                                   </div>
-                                  <p className="mt-2 text-xs leading-relaxed text-[#635D54]">
+                                  <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                                     {opt.description}
                                   </p>
                                 </div>
@@ -625,7 +627,7 @@ export function FinderView({
                       </div>
 
                       <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#635D54]">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
                           Prioritize Raw Ingredients (Optional)
                         </p>
                         <div className="mt-3 flex flex-wrap gap-2">
@@ -637,10 +639,10 @@ export function FinderView({
                                 type="button"
                                 onClick={() => togglePreferredNote(note)}
                                 aria-pressed={wanted}
-                                className={`min-h-[38px] rounded-[2px] border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                                className={`lg-pill min-h-[38px] px-4 py-1.5 text-xs font-medium ${
                                   wanted
-                                    ? 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5]'
-                                    : 'border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] text-[#1C1A17] hover:border-[#8C5A32]'
+                                    ? 'lg-btn-primary border-[var(--accent-primary)]'
+                                    : 'lg-pill-idle'
                                 }`}
                               >
                                 {wanted ? `+ ${note}` : note}
@@ -655,19 +657,19 @@ export function FinderView({
                   {step === 3 && (
                     <div className="space-y-9">
                       <div>
-                        <p className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[#8C5A32]">
+                        <p className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[var(--accent-primary)]">
                           Step 03 · Setting &amp; Exclusions
                         </p>
-                        <h2 className="mt-1.5 font-display text-3xl font-semibold text-[#1C1A17] sm:text-4xl [text-wrap:balance]">
+                        <h2 className="mt-1.5 font-display text-3xl font-semibold text-[var(--text-primary)] sm:text-4xl [text-wrap:balance]">
                           Intended occasion &amp; notes to leave out
                         </h2>
                       </div>
 
                       <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#635D54]">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
                           Where You Will Wear It
                         </p>
-                        <div className="mt-3 grid grid-cols-1 border-t border-l border-[rgba(28,26,23,0.12)] sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                           {OCCASION_OPTIONS.map((opt) => {
                             const active = occasionId === opt.id;
                             return (
@@ -676,32 +678,32 @@ export function FinderView({
                                 type="button"
                                 onClick={() => setOccasionId(opt.id)}
                                 aria-pressed={active}
-                                className={`flex flex-col justify-between border-r border-b border-[rgba(28,26,23,0.12)] p-4 text-left transition-colors ${
+                                className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 ${
                                   active
-                                    ? 'bg-[#FAF8F5] ring-1 ring-inset ring-[#8C5A32]'
-                                    : 'bg-transparent hover:bg-[#EFECE4]/60'
+                                    ? 'lg-panel border-[var(--accent-primary)] ring-1 ring-inset ring-[var(--accent-primary)]'
+                                    : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)]/45 hover:border-[var(--border-hairline-strong)] hover:bg-[var(--bg-elevated)]'
                                 }`}
                               >
                                 <div>
                                   <div className="flex items-center justify-between gap-2">
                                     <span
                                       className={`text-xs font-semibold ${
-                                        active ? 'text-[#8C5A32]' : 'text-[#1C1A17]'
+                                        active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
                                       }`}
                                     >
                                       {opt.label}
                                     </span>
                                     <span
-                                      className={`inline-flex h-4 w-4 items-center justify-center rounded-[2px] border ${
+                                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
                                         active
-                                          ? 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5]'
-                                          : 'border-[rgba(28,26,23,0.22)] text-transparent'
+                                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--lg-primary-text)]'
+                                          : 'border-[var(--border-hairline-strong)] text-transparent'
                                       }`}
                                     >
                                       <Check className="h-3 w-3" />
                                     </span>
                                   </div>
-                                  <p className="mt-2 text-xs leading-relaxed text-[#635D54]">
+                                  <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                                     {opt.description}
                                   </p>
                                 </div>
@@ -712,7 +714,7 @@ export function FinderView({
                       </div>
 
                       <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#635D54]">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
                           Notes to Exclude (Optional)
                         </p>
                         <div className="mt-3 flex flex-wrap gap-2">
@@ -724,10 +726,10 @@ export function FinderView({
                                 type="button"
                                 onClick={() => toggleAvoidNote(note)}
                                 aria-pressed={excluded}
-                                className={`min-h-[38px] rounded-[2px] border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                                className={`lg-pill min-h-[38px] px-4 py-1.5 text-xs font-medium ${
                                   excluded
-                                    ? 'border-[#1C1A17] bg-[#1C1A17] text-[#FAF8F5]'
-                                    : 'border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] text-[#635D54] hover:border-[#1C1A17] hover:text-[#1C1A17]'
+                                    ? 'lg-pill-active border-[var(--text-primary)] text-[var(--text-primary)]'
+                                    : 'lg-pill-idle'
                                 }`}
                               >
                                 {excluded ? `Exclude ${note}` : note}
@@ -742,12 +744,12 @@ export function FinderView({
               </AnimatePresence>
 
               {/* Step Controls */}
-              <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[rgba(28,26,23,0.12)] pt-6">
+              <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-hairline)] pt-6">
                 <div className="flex items-center gap-3">
-                  <span className="font-mono-tabular text-xs font-semibold text-[#8C5A32]">
+                  <span className="font-mono-tabular text-xs font-semibold text-[var(--accent-primary)]">
                     {String(step).padStart(2, '0')} / {String(totalSteps).padStart(2, '0')}
                   </span>
-                  <span className="text-xs text-[#635D54]">{STEP_LABELS[step - 1]}</span>
+                  <span className="text-xs text-[var(--text-secondary)]">{STEP_LABELS[step - 1]}</span>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -755,7 +757,7 @@ export function FinderView({
                     <button
                       type="button"
                       onClick={() => setStep((s) => Math.max(1, s - 1))}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-4 py-2 text-xs font-medium text-[#1C1A17] hover:border-[#8C5A32]"
+                      className="lg-btn inline-flex min-h-[42px] items-center gap-1.5 px-5 py-2 text-xs font-medium"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Back</span>
@@ -766,7 +768,7 @@ export function FinderView({
                     <button
                       type="button"
                       onClick={() => setStep((s) => s + 1)}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-[2px] bg-[#8C5A32] px-6 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF8F5] hover:bg-[#734826]"
+                      className="lg-btn-primary inline-flex min-h-[42px] items-center gap-2 px-6 py-2 text-xs font-semibold uppercase tracking-[0.14em]"
                     >
                       <span>Continue</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -775,7 +777,7 @@ export function FinderView({
                     <button
                       type="button"
                       onClick={runFinder}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-[2px] bg-[#8C5A32] px-6 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF8F5] hover:bg-[#734826]"
+                      className="lg-btn-primary inline-flex min-h-[42px] items-center gap-2 px-6 py-2 text-xs font-semibold uppercase tracking-[0.14em]"
                     >
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Pull Shortlist</span>
@@ -787,17 +789,17 @@ export function FinderView({
           </div>
         ) : (
           <div>
-            <div className="flex flex-col justify-between gap-4 border-b border-[rgba(28,26,23,0.12)] pb-6 sm:flex-row sm:items-end">
+            <div className="flex flex-col justify-between gap-4 border-b border-[var(--border-hairline)] pb-6 sm:flex-row sm:items-end">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8C5A32]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
                   Matched Shortlist
                 </p>
-                <h1 className="mt-1.5 font-display text-3xl font-semibold text-[#1C1A17] sm:text-5xl">
+                <h1 className="mt-1.5 font-display text-3xl font-semibold text-[var(--text-primary)] sm:text-5xl">
                   Bottles Matched to Your Brief
                 </h1>
-                <p className="mt-2 text-sm text-[#635D54]">
+                <p className="mt-2 text-sm text-[var(--text-secondary)]">
                   Selected for{' '}
-                  <span className="font-medium capitalize text-[#1C1A17]">
+                  <span className="font-medium capitalize text-[var(--text-primary)]">
                     {selectedStyles.join(' & ')}
                   </span>{' '}
                   · {WEATHER_OPTIONS.find((w) => w.id === weatherId)?.label}
@@ -809,9 +811,9 @@ export function FinderView({
                 <button
                   type="button"
                   onClick={resetFinder}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-4 py-2 text-xs font-medium text-[#1C1A17] hover:border-[#8C5A32]"
+                  className="lg-btn inline-flex min-h-[40px] items-center gap-1.5 px-4 py-2 text-xs font-medium"
                 >
-                  <RotateCcw className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
+                  <RotateCcw className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>Refine Brief</span>
                 </button>
                 <button
@@ -821,7 +823,7 @@ export function FinderView({
                       STYLE_OPTIONS.find((s) => s.id === selectedStyles[0])?.accord || ''
                     )
                   }
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[2px] bg-[#8C5A32] px-4 py-2 text-xs font-semibold uppercase tracking-[0.1em] text-[#FAF8F5] hover:bg-[#734826]"
+                  className="lg-btn-primary inline-flex min-h-[40px] items-center gap-1.5 px-5 py-2 text-xs font-semibold uppercase tracking-[0.1em]"
                 >
                   <span>Open in Archive</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -832,7 +834,7 @@ export function FinderView({
             {resultsError && (
               <div
                 role="alert"
-                className="mt-6 rounded-[2px] border border-[rgba(122,46,29,0.3)] bg-[#FAF0EC] p-4 text-sm text-[#7A2E1D]"
+                className="mt-6 rounded-2xl border border-[#7A2E1D]/30 bg-[#FAF0EC] p-4 text-sm text-[#7A2E1D] dark:bg-[#3A1E18] dark:text-[#F5B8AA]"
               >
                 {resultsError}
               </div>
@@ -842,24 +844,24 @@ export function FinderView({
               <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
                 {[1, 2, 3, 4].map((n) => (
                   <div key={n}>
-                    <div className="aspect-[4/5] w-full animate-pulse rounded-[2px] bg-[#EFECE4]" />
-                    <div className="mt-3 h-3 w-20 animate-pulse bg-[#EFECE4]" />
-                    <div className="mt-2 h-5 w-40 animate-pulse bg-[#EFECE4]" />
+                    <div className="aspect-[4/5] w-full animate-pulse rounded-2xl bg-[var(--bg-surface)]" />
+                    <div className="mt-3 h-3 w-20 animate-pulse rounded bg-[var(--bg-surface)]" />
+                    <div className="mt-2 h-5 w-40 animate-pulse rounded bg-[var(--bg-surface)]" />
                   </div>
                 ))}
               </div>
             ) : matches && matches.length === 0 ? (
-              <div className="mt-10 border-y border-[rgba(28,26,23,0.12)] py-14 text-center">
-                <p className="font-display text-2xl font-semibold text-[#1C1A17]">
+              <div className="lg-panel mt-10 rounded-2xl py-14 px-6 text-center">
+                <p className="font-display text-2xl font-semibold text-[var(--text-primary)]">
                   No catalog bottles matched every exclusion
                 </p>
-                <p className="mx-auto mt-2 max-w-md text-sm text-[#635D54]">
+                <p className="mx-auto mt-2 max-w-md text-sm text-[var(--text-secondary)]">
                   Relax one excluded note or broaden your scent families to pull matching bottles.
                 </p>
                 <button
                   type="button"
                   onClick={resetFinder}
-                  className="mt-6 inline-flex min-h-[40px] items-center gap-2 rounded-[2px] bg-[#8C5A32] px-5 py-2 text-xs font-semibold uppercase tracking-wider text-[#FAF8F5] hover:bg-[#734826]"
+                  className="lg-btn-primary mt-6 inline-flex min-h-[40px] items-center gap-2 px-5 py-2 text-xs font-semibold uppercase tracking-wider"
                 >
                   Adjust Brief
                 </button>
@@ -871,7 +873,7 @@ export function FinderView({
                     <button
                       type="button"
                       onClick={() => onSelectFragrance(fragrance)}
-                      className="text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8C5A32]"
+                      className="text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-primary)]"
                     >
                       <FragranceImageFrame
                         name={fragrance.name}
@@ -881,24 +883,24 @@ export function FinderView({
                         interactiveTilt
                       />
                       <div className="mt-3.5 flex items-baseline justify-between gap-2">
-                        <p className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-[#635D54]">
+                        <p className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--text-secondary)]">
                           {fragrance.brandName}
                         </p>
                         {fragrance.releaseYear && (
-                          <span className="shrink-0 font-mono-tabular text-[11px] text-[#8E867B]">
+                          <span className="shrink-0 font-mono-tabular text-[11px] text-[var(--text-muted)]">
                             {fragrance.releaseYear}
                           </span>
                         )}
                       </div>
-                      <h2 className="mt-1 line-clamp-2 font-display text-[1.25rem] font-semibold leading-snug text-[#1C1A17] transition-colors group-hover:text-[#8C5A32]">
+                      <h2 className="mt-1 line-clamp-2 font-display text-[1.25rem] font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)]">
                         {fragrance.name}
                       </h2>
                     </button>
 
-                    <p className="mt-2 text-xs leading-relaxed text-[#635D54]">{reason}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">{reason}</p>
 
                     {(matchedTraits.length > 0 || fragrance.mainAccords.length > 0) && (
-                      <p className="mt-2 truncate font-mono-tabular text-[11px] capitalize text-[#8C5A32]">
+                      <p className="mt-2 truncate font-mono-tabular text-[11px] capitalize text-[var(--accent-primary)]">
                         {(matchedTraits.length > 0
                           ? matchedTraits
                           : fragrance.mainAccords.slice(0, 3)
@@ -906,27 +908,26 @@ export function FinderView({
                       </p>
                     )}
 
-                    <div className="mt-auto flex items-center gap-3 border-t border-[rgba(28,26,23,0.1)] pt-3 text-[11px]">
+                    <div className="mt-auto flex items-center gap-2 border-t border-[var(--border-hairline)] pt-3 text-[11px]">
                       <button
                         type="button"
                         onClick={() => onToggleShelf(fragrance)}
-                        className={`inline-flex items-center gap-1 font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium ${
                           isOnShelf(fragrance.id)
-                            ? 'text-[#8C5A32]'
-                            : 'text-[#635D54] hover:text-[#1C1A17]'
+                            ? 'lg-btn-primary'
+                            : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         <Layers className="h-3 w-3" aria-hidden="true" />
                         <span>{isOnShelf(fragrance.id) ? 'On Shelf' : 'Shelf'}</span>
                       </button>
-                      <span className="text-[#8E867B]/50" aria-hidden="true">·</span>
                       <button
                         type="button"
                         onClick={() => onToggleWishlist(fragrance)}
-                        className={`inline-flex items-center gap-1 font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium ${
                           isWishlisted(fragrance.id)
-                            ? 'text-[#8C5A32]'
-                            : 'text-[#635D54] hover:text-[#1C1A17]'
+                            ? 'lg-btn-primary'
+                            : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         <Bookmark className="h-3 w-3" aria-hidden="true" />
@@ -936,10 +937,10 @@ export function FinderView({
                         type="button"
                         onClick={() => onToggleCompare(fragrance)}
                         aria-label={`Compare ${fragrance.name}`}
-                        className={`ml-auto inline-flex items-center gap-1 font-medium transition-colors ${
+                        className={`ml-auto inline-flex items-center gap-1 px-2.5 py-1 font-medium ${
                           isCompared(fragrance.id)
-                            ? 'text-[#8C5A32]'
-                            : 'text-[#635D54] hover:text-[#1C1A17]'
+                            ? 'lg-btn-primary'
+                            : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         <Scale className="h-3 w-3" aria-hidden="true" />

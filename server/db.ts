@@ -3,11 +3,21 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
+import {
+  enrichFragranceClassification,
+  getKnownDesignerHouseNames,
+  getKnownDupeHouseNames,
+  getKnownNicheHouseNames,
+  getMappedLineageIds,
+  invalidateIntelCaches,
+} from './services/fragrance-intel.js';
 import type {
+  CatalogCategory,
   CatalogFacets,
   CatalogPageResponse,
   CatalogSearchParams,
   CatalogStatus,
+  DiscoverSectionsResponse,
   FragranceImageRef,
   FragranceSummary,
   ScentoPortrait,
@@ -19,9 +29,12 @@ let pgPool: pg.Pool | null = null;
 let supabaseServer: SupabaseClient | null = null;
 let sqliteDb: DatabaseSync | null = null;
 let facetsCache: { data: CatalogFacets; expiresAt: number } | null = null;
+let sectionsCache: { data: DiscoverSectionsResponse; expiresAt: number } | null = null;
 
 export function invalidateCatalogCaches(): void {
   facetsCache = null;
+  sectionsCache = null;
+  invalidateIntelCaches();
 }
 
 const SQLITE_DB_PATH = path.resolve(process.cwd(), 'data', 'fragrancelab.db');
@@ -577,12 +590,58 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
       );
     }
 
+    if (params.category && params.category !== 'all') {
+      const dupeBrands = getKnownDupeHouseNames();
+      const nicheBrands = getKnownNicheHouseNames();
+      const designerBrands = getKnownDesignerHouseNames();
+      const { ogIds, dupeIds } = getMappedLineageIds();
+
+      const normBrandExpr = `lower(replace(replace(f.brand_name, '''', ' '), '&', 'and'))`;
+
+      if (params.category === 'trending') {
+        conditions.push(
+          `(f.release_year >= 2024 OR lower(f.source_datasets_json) LIKE '%official_house_feed%' OR lower(f.source_datasets_json) LIKE '%launch_rss%' OR lower(f.source_datasets_json) LIKE '%trending_snapshot%')`
+        );
+      } else if (params.category === 'popular') {
+        conditions.push(`f.rating_count >= 3000`);
+      } else if (params.category === 'og') {
+        const ogPlaceholders = ogIds.length > 0 ? ogIds.map(() => '?').join(',') : "''";
+        const dupePlaceholders = dupeBrands.map(() => '?').join(',');
+        conditions.push(
+          `(f.id IN (${ogPlaceholders}) OR (f.rating_count >= 7500 AND ${normBrandExpr} NOT IN (${dupePlaceholders})))`
+        );
+        if (ogIds.length > 0) values.push(...ogIds);
+        values.push(...dupeBrands);
+      } else if (params.category === 'dupe') {
+        const idPlaceholders = dupeIds.length > 0 ? dupeIds.map(() => '?').join(',') : "''";
+        const brandPlaceholders = dupeBrands.map(() => '?').join(',');
+        conditions.push(
+          `(f.id IN (${idPlaceholders}) OR ${normBrandExpr} IN (${brandPlaceholders}) OR f.country IN ('UAE', 'United Arab Emirates'))`
+        );
+        if (dupeIds.length > 0) values.push(...dupeIds);
+        values.push(...dupeBrands);
+      } else if (params.category === 'niche') {
+        const brandPlaceholders = nicheBrands.map(() => '?').join(',');
+        conditions.push(`${normBrandExpr} IN (${brandPlaceholders})`);
+        values.push(...nicheBrands);
+      } else if (params.category === 'designer') {
+        const brandPlaceholders = designerBrands.map(() => '?').join(',');
+        conditions.push(`${normBrandExpr} IN (${brandPlaceholders})`);
+        values.push(...designerBrands);
+      }
+    }
+
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    let orderBy = 'f.rating_count DESC, f.rating_value DESC, f.name ASC';
+    let orderBy = 'f.rating_count DESC, COALESCE(f.rating_value, -1) DESC, f.name ASC';
     switch (params.sort) {
+      case 'trending':
+        orderBy =
+          '(CASE WHEN COALESCE(f.release_year, 0) >= 2025 THEN 4500 WHEN COALESCE(f.release_year, 0) = 2024 THEN 2200 ELSE 0 END) + f.rating_count + (COALESCE(f.rating_value, 3.8) * 160) DESC, f.rating_count DESC, f.name ASC';
+        break;
       case 'rating_desc':
-        orderBy = 'COALESCE(f.rating_value, -1) DESC, f.rating_count DESC, f.name ASC';
+        orderBy =
+          '((COALESCE(f.rating_value, 0) * f.rating_count) + (3.85 * 50.0)) / (f.rating_count + 50.0) DESC, f.rating_count DESC, f.name ASC';
         break;
       case 'year_desc':
         orderBy = 'COALESCE(f.release_year, -1) DESC, f.rating_count DESC, f.name ASC';
@@ -633,7 +692,7 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
     const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize);
 
     return {
-      items: rows.map(mapSqliteRowToFragrance),
+      items: rows.map(mapSqliteRowToFragrance).map(enrichFragranceClassification),
       total,
       page,
       pageSize,
@@ -741,8 +800,13 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
 
     let orderBy = 'f.rating_count DESC, f.rating_value DESC NULLS LAST, f.name ASC';
     switch (params.sort) {
+      case 'trending':
+        orderBy =
+          '(CASE WHEN COALESCE(f.release_year, 0) >= 2025 THEN 4500 WHEN COALESCE(f.release_year, 0) = 2024 THEN 2200 ELSE 0 END) + f.rating_count + (COALESCE(f.rating_value, 3.8) * 160) DESC, f.rating_count DESC, f.name ASC';
+        break;
       case 'rating_desc':
-        orderBy = 'f.rating_value DESC NULLS LAST, f.rating_count DESC, f.name ASC';
+        orderBy =
+          '((COALESCE(f.rating_value, 0) * f.rating_count) + (3.85 * 50.0)) / (f.rating_count + 50.0) DESC, f.rating_count DESC, f.name ASC';
         break;
       case 'year_desc':
         orderBy = 'f.release_year DESC NULLS LAST, f.rating_count DESC, f.name ASC';
@@ -798,7 +862,7 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
     const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize);
 
     return {
-      items: rowsRes.rows.map(mapPgRowToFragrance),
+      items: rowsRes.rows.map(mapPgRowToFragrance).map(enrichFragranceClassification),
       total,
       page,
       pageSize,
@@ -1102,7 +1166,7 @@ export async function getFragranceDetailById(idOrExternalId: string): Promise<{
       .get(trimmed, numericId, numericId) as Record<string, unknown> | undefined;
 
     if (!row) return { fragrance: null, similar: [] };
-    const fragrance = mapSqliteRowToFragrance(row);
+    const fragrance = enrichFragranceClassification(mapSqliteRowToFragrance(row));
 
     let similar: FragranceSummary[] = [];
     if (fragrance.mainAccords.length > 0) {
@@ -1130,7 +1194,7 @@ export async function getFragranceDetailById(idOrExternalId: string): Promise<{
            LIMIT 4`
         )
         .all(fragrance.id, `%${topAccord.toLowerCase()}%`) as Record<string, unknown>[];
-      similar = simRows.map(mapSqliteRowToFragrance);
+      similar = simRows.map(mapSqliteRowToFragrance).map(enrichFragranceClassification);
     }
 
     return { fragrance, similar };
@@ -1242,7 +1306,7 @@ export async function getFragrancesByIds(rawIds: string[]): Promise<FragranceSum
          WHERE f.id IN (${placeholders})`
       )
       .all(...ids) as Record<string, unknown>[];
-    return rows.map(mapSqliteRowToFragrance);
+    return rows.map(mapSqliteRowToFragrance).map(enrichFragranceClassification);
   }
 
   if (provider === 'postgres') {
@@ -1292,15 +1356,57 @@ export async function getFragrancesByIds(rawIds: string[]): Promise<FragranceSum
   }
   return data.map((row) => {
     const img = imageMap.get(String(row.id));
-    return mapPgRowToFragrance({
-      ...row,
-      image_id: img?.id,
-      image_url: img?.image_url,
-      image_source_type: img?.source_type,
-      image_license_status: img?.license_status,
-      image_is_dev_only: img?.is_dev_only,
-      image_attribution: img?.attribution,
-    });
+    return enrichFragranceClassification(
+      mapPgRowToFragrance({
+        ...row,
+        image_id: img?.id,
+        image_url: img?.image_url,
+        image_source_type: img?.source_type,
+        image_license_status: img?.license_status,
+        image_is_dev_only: img?.is_dev_only,
+        image_attribution: img?.attribution,
+      })
+    );
   });
+}
+
+export async function getDiscoverSections(): Promise<DiscoverSectionsResponse> {
+  if (sectionsCache && sectionsCache.expiresAt > Date.now()) {
+    return sectionsCache.data;
+  }
+
+  const querySection = async (
+    category: CatalogCategory,
+    sort: CatalogSearchParams['sort']
+  ): Promise<FragranceSummary[]> => {
+    const res = await queryCatalogPage({
+      category,
+      sort,
+      hasImage: true,
+      page: 1,
+      pageSize: 8,
+    });
+    return res.items;
+  };
+
+  const [trending, popular, og, dupe, niche, designer] = await Promise.all([
+    querySection('trending', 'trending'),
+    querySection('popular', 'rating_count_desc'),
+    querySection('og', 'rating_count_desc'),
+    querySection('dupe', 'rating_count_desc'),
+    querySection('niche', 'rating_count_desc'),
+    querySection('designer', 'rating_count_desc'),
+  ]);
+
+  const data: DiscoverSectionsResponse = {
+    trending,
+    popular,
+    og,
+    dupe,
+    niche,
+    designer,
+  };
+  sectionsCache = { data, expiresAt: Date.now() + 5 * 60 * 1000 };
+  return data;
 }
 

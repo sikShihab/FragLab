@@ -2,11 +2,12 @@ import { Router } from 'express';
 import {
   getCatalogFacets,
   getCatalogStatus,
+  getDiscoverSections,
   getFragranceDetailById,
   getFragrancesByIds,
   queryCatalogPage,
 } from '../db.js';
-import type { CatalogSearchParams } from '../types.js';
+import type { CatalogCategory, CatalogSearchParams } from '../types.js';
 
 export const catalogRouter = Router();
 
@@ -34,6 +35,18 @@ catalogRouter.get('/filters', async (_req, res) => {
   }
 });
 
+catalogRouter.get('/discover/sections', async (_req, res) => {
+  try {
+    const sections = await getDiscoverSections();
+    res.json(sections);
+  } catch (err) {
+    res.status(500).json({
+      error: 'Failed to load discover sections.',
+      detail: err instanceof Error ? err.message : 'Unknown error',
+    });
+  }
+});
+
 catalogRouter.get('/catalog', async (req, res) => {
   try {
     const pageRaw = Number.parseInt(String(req.query.page || '1'), 10);
@@ -49,10 +62,22 @@ catalogRouter.get('/catalog', async (req, res) => {
       .map((n) => n.trim())
       .filter(Boolean);
 
-    const allowedSorts = new Set(['rating_desc', 'rating_count_desc', 'year_desc', 'year_asc', 'name_asc']);
+    const allowedSorts = new Set([
+      'trending',
+      'rating_desc',
+      'rating_count_desc',
+      'year_desc',
+      'year_asc',
+      'name_asc',
+    ]);
     const sortParam = typeof req.query.sort === 'string' && allowedSorts.has(req.query.sort)
       ? (req.query.sort as CatalogSearchParams['sort'])
       : 'rating_count_desc';
+
+    const allowedCategories = new Set(['all', 'trending', 'popular', 'og', 'dupe', 'niche', 'designer']);
+    const categoryParam = typeof req.query.category === 'string' && allowedCategories.has(req.query.category)
+      ? (req.query.category as CatalogCategory)
+      : 'all';
 
     const params: CatalogSearchParams = {
       q: typeof req.query.q === 'string' ? req.query.q : undefined,
@@ -63,6 +88,7 @@ catalogRouter.get('/catalog', async (req, res) => {
       accord: typeof req.query.accord === 'string' ? req.query.accord : undefined,
       note: typeof req.query.note === 'string' ? req.query.note : undefined,
       notes: notesList.length > 0 ? notesList : undefined,
+      category: categoryParam,
       yearMin: Number.isFinite(yearMinRaw) ? yearMinRaw : undefined,
       yearMax: Number.isFinite(yearMaxRaw) ? yearMaxRaw : undefined,
       minRating: Number.isFinite(minRatingRaw) ? minRatingRaw : undefined,

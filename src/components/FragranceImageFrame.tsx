@@ -81,8 +81,8 @@ export function FragranceImageFrame({
     const px = (e.clientX - rect.left) / rect.width - 0.5;
     const py = (e.clientY - rect.top) / rect.height - 0.5;
     setTilt({
-      rx: Number((-py * 6).toFixed(2)),
-      ry: Number((px * 6).toFixed(2)),
+      rx: Number((-py * 7).toFixed(2)),
+      ry: Number((px * 7).toFixed(2)),
       active: true,
     });
   };
@@ -109,25 +109,25 @@ export function FragranceImageFrame({
               transform: tiltTransform,
               transition: tilt.active
                 ? 'transform 90ms ease-out'
-                : 'transform 340ms cubic-bezier(0.16, 1, 0.3, 1)',
+                : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
             }
           : undefined
       }
-      className={`relative w-full overflow-hidden rounded-[2px] bg-[#EFECE4] will-change-transform ${
-        size === 'thumb' ? 'aspect-square' : 'aspect-[4/5]'
+      className={`relative w-full overflow-hidden bg-[#EFEBE0] will-change-transform ${
+        size === 'thumb' ? 'aspect-square rounded-xl' : 'aspect-[4/5] rounded-2xl'
       }`}
     >
       {showImage && loadState === 'loading' && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-[#E7E2D8] motion-reduce:animate-none"
+          className="absolute inset-0 animate-pulse bg-[#E6E0D2] motion-reduce:animate-none"
         />
       )}
 
       {showImage && activeUrl && (
         <img
           src={activeUrl}
-          alt={`${name} by ${brandName} bottle`}
+          alt={`${name} by ${brandName}`}
           referrerPolicy="no-referrer"
           loading="lazy"
           onLoad={() => setLoadState('loaded')}
@@ -144,7 +144,7 @@ export function FragranceImageFrame({
 
       {!showImage && (
         <div
-          className="flex h-full w-full flex-col items-center justify-center bg-[#EFECE4] px-4 text-center"
+          className="flex h-full w-full flex-col items-center justify-center bg-[#EFEBE0] px-4 text-center"
           aria-label={`Image unavailable for ${name} by ${brandName}`}
         >
           {size !== 'thumb' && (
@@ -152,50 +152,44 @@ export function FragranceImageFrame({
               viewBox="0 0 80 104"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
-              className="mb-3 h-16 w-12 text-[#8C5A32]/75"
+              className="mb-3 h-14 w-11 text-[#D15B1D]/70"
               aria-hidden="true"
             >
-              <rect x="30" y="6" width="20" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.25" />
-              <path d="M34 18V25H46V18" stroke="currentColor" strokeWidth="1.25" />
+              <circle cx="40" cy="14" r="7" stroke="currentColor" strokeWidth="1.25" />
+              <path d="M34 21V27H46V21" stroke="currentColor" strokeWidth="1.25" />
               <path
-                d="M21 31C21 27.6863 23.6863 25 27 25H53C56.3137 25 59 27.6863 59 31V88C59 92.4183 55.4183 96 51 96H29C24.5817 96 21 92.4183 21 88V31Z"
+                d="M22 33C22 29.6863 24.6863 27 28 27H52C55.3137 27 58 29.6863 58 33V88C58 92.4183 54.4183 96 50 96H30C25.5817 96 22 92.4183 22 88V33Z"
                 stroke="currentColor"
                 strokeWidth="1.25"
               />
-              <rect x="27" y="42" width="26" height="34" rx="1" stroke="currentColor" strokeWidth="1" strokeOpacity="0.55" />
               <text
                 x="40"
                 y="63"
                 textAnchor="middle"
                 fill="currentColor"
                 fontSize="11"
-                fontFamily="Cormorant Garamond, Georgia, serif"
-                fontWeight="600"
+                fontFamily="IBM Plex Mono, monospace"
+                fontWeight="500"
               >
                 {getMonogram(brandName, name)}
               </text>
             </svg>
           )}
-          <span className="font-display text-sm font-medium tracking-wide text-[#635D54]">
-            {size === 'thumb' ? getMonogram(brandName, name) : 'No bottle photograph'}
+          <span className="font-mono-tabular text-xs font-medium tracking-wider text-[#57524A]">
+            {size === 'thumb' ? getMonogram(brandName, name) : 'No photo'}
           </span>
-          {size === 'detail' && (
-            <span className="mt-1 max-w-[22ch] text-xs leading-relaxed text-[#8E867B]">
-              Indexed without bottle imagery.
-            </span>
-          )}
         </div>
       )}
 
       {cornerNote && size === 'card' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-2 left-2 right-2 flex items-center justify-between border border-[rgba(28,26,23,0.14)] bg-[#FAF8F5]/95 px-2.5 py-1.5 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
+          className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between rounded-full bg-[rgba(250,247,240,0.9)] px-3 py-1 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
         >
-          <span className="truncate font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#8C5A32]">
+          <span className="truncate font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#D15B1D]">
             {cornerNote}
           </span>
-          <span className="shrink-0 font-mono-tabular text-[10px] text-[#635D54]">Inspect →</span>
+          <span className="shrink-0 font-mono-tabular text-[10px] text-[#57524A]">→</span>
         </div>
       )}
     </div>

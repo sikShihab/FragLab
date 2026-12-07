@@ -37,6 +37,23 @@ export interface ScentoPortrait {
   cite: string | null;
 }
 
+export interface FragranceRelationLink {
+  id: string;
+  name: string;
+  brandName: string;
+  relation: string;
+}
+
+export interface FragranceClassification {
+  tier: 'niche' | 'designer' | 'dupe' | 'atelier';
+  isPopular: boolean;
+  isTrending: boolean;
+  isOg: boolean;
+  isDupe: boolean;
+  inspiredBy?: FragranceRelationLink;
+  dupes?: FragranceRelationLink[];
+}
+
 export interface FragranceSummary {
   id: string;
   externalId: number;
@@ -60,6 +77,7 @@ export interface FragranceSummary {
   sourceDatasets: string[];
   image: FragranceImageRef | null;
   scento?: ScentoPortrait | null;
+  classification?: FragranceClassification;
 }
 
 export interface CatalogStatus {
@@ -89,6 +107,8 @@ export interface CatalogStatus {
   } | null;
 }
 
+export type CatalogCategory = 'all' | 'trending' | 'popular' | 'og' | 'dupe' | 'niche' | 'designer';
+
 export interface CatalogSearchParams {
   q?: string;
   brand?: string;
@@ -98,14 +118,24 @@ export interface CatalogSearchParams {
   accord?: string;
   note?: string;
   notes?: string[];
+  category?: CatalogCategory;
   yearMin?: number;
   yearMax?: number;
   minRating?: number;
   minVotes?: number;
   hasImage?: boolean;
-  sort?: 'rating_desc' | 'rating_count_desc' | 'year_desc' | 'year_asc' | 'name_asc';
+  sort?: 'trending' | 'rating_desc' | 'rating_count_desc' | 'year_desc' | 'year_asc' | 'name_asc';
   page: number;
   pageSize: number;
+}
+
+export interface DiscoverSectionsResponse {
+  trending: FragranceSummary[];
+  popular: FragranceSummary[];
+  og: FragranceSummary[];
+  dupe: FragranceSummary[];
+  niche: FragranceSummary[];
+  designer: FragranceSummary[];
 }
 
 export interface CatalogPageResponse {

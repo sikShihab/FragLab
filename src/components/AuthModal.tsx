@@ -123,40 +123,40 @@ export function AuthModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#1C1A17]/40 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--backdrop-scrim)] p-4 backdrop-blur-[6px]"
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
-            transition={{ duration: 0.2, ease: FL_EASE }}
+            initial={{ opacity: 0, y: 12, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.985 }}
+            transition={{ duration: 0.22, ease: FL_EASE }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md overflow-hidden rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] text-[#1C1A17]"
+            className="lg-panel relative w-full max-w-md overflow-hidden rounded-2xl text-[var(--text-primary)]"
           >
             <button
               type="button"
               onClick={onClose}
               aria-label="Close account modal"
-              className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-[rgba(28,26,23,0.14)] bg-[#F7F4EF] text-[#635D54] transition-colors hover:border-[#8C5A32] hover:text-[#1C1A17]"
+              className="lg-btn absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <div className="border-b border-[rgba(28,26,23,0.12)] bg-[#F7F4EF]/80 px-6 py-5 sm:px-7">
-              <p className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.2em] text-[#8C5A32]">
+            <div className="border-b border-[var(--border-hairline)] px-6 py-5 sm:px-7">
+              <p className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.2em] text-[var(--accent-primary)]">
                 Collector Ledger · {authMode === 'supabase' ? 'Cloud Sync' : 'Archive Account'}
               </p>
               <h2
                 id="auth-modal-title"
-                className="mt-1.5 font-display text-3xl font-semibold text-[#1C1A17]"
+                className="mt-1.5 font-display text-3xl font-semibold text-[var(--text-primary)]"
               >
                 {tab === 'signin' && 'Sign In to Your Shelf'}
                 {tab === 'signup' && 'Create Collector Account'}
                 {tab === 'reset' && 'Reset Password'}
                 {tab === 'set_password' && 'Set New Password'}
               </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#635D54]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                 {tab === 'signin' &&
                   'Restore your saved bottles, decants, batch notes, and collector profile across sessions.'}
                 {tab === 'signup' &&
@@ -169,53 +169,55 @@ export function AuthModal({
             </div>
 
             {tab !== 'set_password' && (
-              <div
-                role="tablist"
-                aria-label="Account actions"
-                className="grid grid-cols-2 border-b border-[rgba(28,26,23,0.12)] bg-[#EFECE4]/55 text-xs"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'signin'}
-                  onClick={() => {
-                    setTab('signin');
-                    setErrorMsg(null);
-                    setInfoMsg(null);
-                  }}
-                  className={`border-b-2 py-3 font-semibold uppercase tracking-[0.12em] transition-colors ${
-                    tab === 'signin'
-                      ? 'border-[#8C5A32] bg-[#FAF8F5] text-[#1C1A17]'
-                      : 'border-transparent text-[#635D54] hover:text-[#1C1A17]'
-                  }`}
+              <div className="px-6 pt-4 sm:px-7">
+                <div
+                  role="tablist"
+                  aria-label="Account actions"
+                  className="lg-pill-track grid grid-cols-2 p-1 text-xs"
                 >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'signup'}
-                  onClick={() => {
-                    setTab('signup');
-                    setErrorMsg(null);
-                    setInfoMsg(null);
-                  }}
-                  className={`border-b-2 py-3 font-semibold uppercase tracking-[0.12em] transition-colors ${
-                    tab === 'signup'
-                      ? 'border-[#8C5A32] bg-[#FAF8F5] text-[#1C1A17]'
-                      : 'border-transparent text-[#635D54] hover:text-[#1C1A17]'
-                  }`}
-                >
-                  Create Account
-                </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'signin'}
+                    onClick={() => {
+                      setTab('signin');
+                      setErrorMsg(null);
+                      setInfoMsg(null);
+                    }}
+                    className={`lg-pill py-2 font-semibold uppercase tracking-[0.12em] ${
+                      tab === 'signin'
+                        ? 'lg-pill-active'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'signup'}
+                    onClick={() => {
+                      setTab('signup');
+                      setErrorMsg(null);
+                      setInfoMsg(null);
+                    }}
+                    className={`lg-pill py-2 font-semibold uppercase tracking-[0.12em] ${
+                      tab === 'signup'
+                        ? 'lg-pill-active'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                </div>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4 px-6 py-6 sm:px-7">
+            <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5 sm:px-7">
               {errorMsg && (
                 <div
                   role="alert"
-                  className="rounded-[2px] border border-[rgba(122,46,29,0.3)] bg-[#FAF0EC] px-3.5 py-2.5 text-xs text-[#7A2E1D]"
+                  className="rounded-xl border border-[rgba(122,46,29,0.3)] bg-[#FAF0EC] px-3.5 py-2.5 text-xs text-[#7A2E1D]"
                 >
                   {errorMsg}
                 </div>
@@ -224,7 +226,7 @@ export function AuthModal({
               {infoMsg && (
                 <div
                   role="status"
-                  className="flex items-start gap-2 rounded-[2px] border border-[rgba(108,128,112,0.4)] bg-[#EFECE4] px-3.5 py-2.5 text-xs text-[#1C1A17]"
+                  className="flex items-start gap-2 rounded-xl border border-[rgba(108,128,112,0.4)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs text-[var(--text-primary)]"
                 >
                   <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6C8070]" aria-hidden="true" />
                   <span>{infoMsg}</span>
@@ -233,7 +235,7 @@ export function AuthModal({
 
               {tab === 'signup' && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block text-xs text-[#635D54]">
+                  <label className="block text-xs text-[var(--text-secondary)]">
                     Display Name
                     <input
                       type="text"
@@ -241,10 +243,10 @@ export function AuthModal({
                       onChange={(e) => setDisplayName(e.target.value)}
                       maxLength={60}
                       placeholder="Clara Laurent"
-                      className="mt-1.5 h-10 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] px-3 text-xs text-[#1C1A17] placeholder:text-[#8E867B] focus:border-[#8C5A32] focus:outline-none"
+                      className="lg-input mt-1.5 h-10 w-full px-3 text-xs placeholder:text-[var(--text-muted)]"
                     />
                   </label>
-                  <label className="block text-xs text-[#635D54]">
+                  <label className="block text-xs text-[var(--text-secondary)]">
                     Handle (optional)
                     <input
                       type="text"
@@ -252,18 +254,18 @@ export function AuthModal({
                       onChange={(e) => setUsername(e.target.value)}
                       maxLength={32}
                       placeholder="clara_olfactive"
-                      className="mt-1.5 h-10 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] px-3 font-mono-tabular text-xs text-[#1C1A17] placeholder:text-[#8E867B] focus:border-[#8C5A32] focus:outline-none"
+                      className="lg-input mt-1.5 h-10 w-full px-3 font-mono-tabular text-xs placeholder:text-[var(--text-muted)]"
                     />
                   </label>
                 </div>
               )}
 
               {tab !== 'set_password' && (
-                <label className="block text-xs text-[#635D54]">
+                <label className="block text-xs text-[var(--text-secondary)]">
                   Email Address
                   <div className="relative mt-1.5">
                     <Mail
-                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E867B]"
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
                       aria-hidden="true"
                     />
                     <input
@@ -273,18 +275,18 @@ export function AuthModal({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="collector@atelier.com"
-                      className="h-10 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] pl-9 pr-3 text-xs text-[#1C1A17] placeholder:text-[#8E867B] focus:border-[#8C5A32] focus:outline-none"
+                      className="lg-input h-10 w-full pl-9 pr-3 text-xs placeholder:text-[var(--text-muted)]"
                     />
                   </div>
                 </label>
               )}
 
               {(tab === 'signin' || tab === 'signup' || tab === 'set_password') && (
-                <label className="block text-xs text-[#635D54]">
+                <label className="block text-xs text-[var(--text-secondary)]">
                   {tab === 'set_password' ? 'New Password' : 'Password'}
                   <div className="relative mt-1.5">
                     <Lock
-                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E867B]"
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
                       aria-hidden="true"
                     />
                     <input
@@ -295,18 +297,18 @@ export function AuthModal({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={tab === 'signin' ? 'Enter password' : 'Minimum 8 characters'}
-                      className="h-10 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] pl-9 pr-3 text-xs text-[#1C1A17] placeholder:text-[#8E867B] focus:border-[#8C5A32] focus:outline-none"
+                      className="lg-input h-10 w-full pl-9 pr-3 text-xs placeholder:text-[var(--text-muted)]"
                     />
                   </div>
                 </label>
               )}
 
               {tab === 'set_password' && (
-                <label className="block text-xs text-[#635D54]">
+                <label className="block text-xs text-[var(--text-secondary)]">
                   Confirm Password
                   <div className="relative mt-1.5">
                     <KeyRound
-                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E867B]"
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
                       aria-hidden="true"
                     />
                     <input
@@ -317,13 +319,13 @@ export function AuthModal({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Repeat new password"
-                      className="h-10 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] pl-9 pr-3 text-xs text-[#1C1A17] placeholder:text-[#8E867B] focus:border-[#8C5A32] focus:outline-none"
+                      className="lg-input h-10 w-full pl-9 pr-3 text-xs placeholder:text-[var(--text-muted)]"
                     />
                   </div>
                 </label>
               )}
 
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center justify-between pt-2">
                 {tab === 'signin' ? (
                   <button
                     type="button"
@@ -332,7 +334,7 @@ export function AuthModal({
                       setErrorMsg(null);
                       setInfoMsg(null);
                     }}
-                    className="text-xs text-[#635D54] underline decoration-[rgba(28,26,23,0.2)] underline-offset-4 hover:text-[#8C5A32]"
+                    className="text-xs text-[var(--text-secondary)] underline decoration-[var(--border-hairline-strong)] underline-offset-4 hover:text-[var(--accent-primary)]"
                   >
                     Forgot password?
                   </button>
@@ -344,12 +346,12 @@ export function AuthModal({
                       setErrorMsg(null);
                       setInfoMsg(null);
                     }}
-                    className="text-xs text-[#635D54] underline decoration-[rgba(28,26,23,0.2)] underline-offset-4 hover:text-[#8C5A32]"
+                    className="text-xs text-[var(--text-secondary)] underline decoration-[var(--border-hairline-strong)] underline-offset-4 hover:text-[var(--accent-primary)]"
                   >
                     Back to Sign In
                   </button>
                 ) : (
-                  <span className="font-mono-tabular text-[11px] text-[#8E867B]">
+                  <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
                     8+ character password
                   </span>
                 )}
@@ -357,7 +359,7 @@ export function AuthModal({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-[2px] bg-[#8C5A32] px-5 text-xs font-semibold uppercase tracking-[0.12em] text-[#FAF8F5] transition-colors hover:bg-[#734826] disabled:opacity-50"
+                  className="lg-btn-primary inline-flex min-h-[40px] items-center gap-2 px-5 text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-50"
                 >
                   {tab === 'signup' && <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
                   <span>

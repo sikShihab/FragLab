@@ -188,28 +188,28 @@ export function AskView({
   return (
     <section
       aria-labelledby="advisor-heading"
-      className="min-h-[calc(100vh-68px)] bg-[#F7F4EF] text-[#1C1A17]"
+      className="min-h-[calc(100vh-68px)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
     >
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-        <header className="border-b border-[rgba(28,26,23,0.12)] pb-8">
-          <p className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#8C5A32]">
+        <header className="border-b border-[var(--border-hairline)] pb-8">
+          <p className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[var(--accent-primary)]">
             Olfactory Consultation
           </p>
           <h1
             id="advisor-heading"
-            className="mt-2 font-display text-4xl font-semibold text-[#1C1A17] sm:text-5xl [text-wrap:balance]"
+            className="mt-2 font-display text-4xl font-semibold text-[var(--text-primary)] sm:text-5xl [text-wrap:balance]"
           >
             Perfumer AI
           </h1>
-          <p className="mt-3 max-w-[60ch] text-sm leading-relaxed text-[#635D54]">
+          <p className="mt-3 max-w-[60ch] text-sm leading-relaxed text-[var(--text-secondary)]">
             Ask for any exact bottle count, compare against a benchmark scent, or filter by weather and exclusions—grounded directly in indexed note pyramids.
           </p>
         </header>
 
-        {/* Quiet Editorial Prompt Composer */}
+        {/* Liquid Glass Prompt Composer */}
         <form
           onSubmit={handleSubmit}
-          className="mt-8 border-b border-[rgba(28,26,23,0.12)] pb-8"
+          className="lg-panel mt-8 rounded-2xl p-5 sm:p-6"
         >
           <label htmlFor="advisor-question" className="sr-only">
             What olfactory direction are you looking for?
@@ -221,41 +221,41 @@ export function AskView({
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Describe what you want to wear — e.g., Suggest 4 dry vetiver and bergamot scents for humid heat, nothing sweet..."
-            className="w-full resize-none rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] p-4 text-sm leading-relaxed text-[#1C1A17] placeholder:text-[#8E867B] focus:border-[#8C5A32] focus:outline-none"
+            className="lg-input w-full resize-none p-4 text-sm leading-relaxed placeholder:text-[var(--text-muted)]"
           />
 
           {/* Progressive Disclosure Bar for Constraints */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               aria-expanded={constraintsOpen}
               onClick={() => setConstraintsOpen((prev) => !prev)}
-              className="inline-flex items-center gap-2 text-xs font-medium text-[#635D54] transition-colors hover:text-[#1C1A17]"
+              className="lg-btn inline-flex min-h-[34px] items-center gap-2 px-3.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>Refine constraints</span>
-              <span className="font-mono-tabular text-[11px] text-[#8E867B]">
+              <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
                 ({constraintSummaryParts.join(' · ')})
               </span>
               {activeConstraintCount > 0 && (
-                <span className="font-mono-tabular text-[11px] font-semibold text-[#8C5A32]">
+                <span className="font-mono-tabular text-[11px] font-semibold text-[var(--accent-primary)]">
                   [{activeConstraintCount}]
                 </span>
               )}
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                  constraintsOpen ? 'rotate-180 text-[#8C5A32]' : ''
+                  constraintsOpen ? 'rotate-180 text-[var(--accent-primary)]' : ''
                 }`}
                 aria-hidden="true"
               />
             </button>
 
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#635D54] hover:text-[#1C1A17]">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
               <input
                 type="checkbox"
                 checked={includePersonalContext}
                 onChange={(e) => setIncludePersonalContext(e.target.checked)}
-                className="h-3.5 w-3.5 rounded-[2px] accent-[#8C5A32]"
+                className="h-3.5 w-3.5 rounded accent-[var(--accent-primary)]"
               />
               <span>
                 Shelf ({shelf.length}) &amp; Wishlist ({wishlist.length}) aware
@@ -264,13 +264,13 @@ export function AskView({
           </div>
 
           {constraintsOpen && (
-            <div className="mt-4 grid grid-cols-1 gap-5 border-t border-[rgba(28,26,23,0.12)] pt-5 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-5 border-t border-[var(--border-hairline)] pt-5 sm:grid-cols-2">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#635D54]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Suggestion Limit
                   </p>
-                  <span className="text-[11px] text-[#8E867B]">
+                  <span className="text-[11px] text-[var(--text-muted)]">
                     {limitOverride === null ? 'Auto-detected (default 5)' : `Max ${limitOverride} bottles`}
                   </span>
                 </div>
@@ -282,10 +282,8 @@ export function AskView({
                         key={opt.label}
                         type="button"
                         onClick={() => setLimitOverride(opt.value)}
-                        className={`min-w-[36px] rounded-[2px] border px-2.5 py-1 font-mono-tabular text-[11px] font-medium transition-colors ${
-                          active
-                            ? 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5]'
-                            : 'border-[rgba(28,26,23,0.16)] bg-[#FAF8F5] text-[#635D54] hover:border-[#8C5A32] hover:text-[#1C1A17]'
+                        className={`lg-pill min-w-[36px] px-3 py-1 font-mono-tabular text-[11px] font-medium ${
+                          active ? 'lg-btn-primary' : 'lg-pill-idle'
                         }`}
                       >
                         {opt.label}
@@ -296,7 +294,7 @@ export function AskView({
               </div>
 
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#635D54]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   Audience Profile
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -305,10 +303,8 @@ export function AskView({
                       key={g.id}
                       type="button"
                       onClick={() => setGenderContext(g.id)}
-                      className={`rounded-[2px] border px-3 py-1 text-[11px] font-medium transition-colors ${
-                        genderContext === g.id
-                          ? 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5]'
-                          : 'border-[rgba(28,26,23,0.16)] bg-[#FAF8F5] text-[#635D54] hover:border-[#8C5A32] hover:text-[#1C1A17]'
+                      className={`lg-pill px-3.5 py-1 text-[11px] font-medium ${
+                        genderContext === g.id ? 'lg-btn-primary' : 'lg-pill-idle'
                       }`}
                     >
                       {g.label}
@@ -318,7 +314,7 @@ export function AskView({
               </div>
 
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#635D54]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   Climate Context
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -327,10 +323,8 @@ export function AskView({
                       key={w}
                       type="button"
                       onClick={() => setWeatherContext(w)}
-                      className={`rounded-[2px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                        weatherContext === w
-                          ? 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5]'
-                          : 'border-[rgba(28,26,23,0.16)] bg-[#FAF8F5] text-[#635D54] hover:border-[#8C5A32] hover:text-[#1C1A17]'
+                      className={`lg-pill px-3 py-1 text-[11px] font-medium ${
+                        weatherContext === w ? 'lg-btn-primary' : 'lg-pill-idle'
                       }`}
                     >
                       {w}
@@ -340,7 +334,7 @@ export function AskView({
               </div>
 
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#635D54]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   Occasion &amp; Exclude Notes
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -349,10 +343,8 @@ export function AskView({
                       key={occ}
                       type="button"
                       onClick={() => setOccasionContext(occ)}
-                      className={`rounded-[2px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                        occasionContext === occ
-                          ? 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5]'
-                          : 'border-[rgba(28,26,23,0.16)] bg-[#FAF8F5] text-[#635D54] hover:border-[#8C5A32] hover:text-[#1C1A17]'
+                      className={`lg-pill px-3 py-1 text-[11px] font-medium ${
+                        occasionContext === occ ? 'lg-btn-primary' : 'lg-pill-idle'
                       }`}
                     >
                       {occ}
@@ -367,10 +359,10 @@ export function AskView({
                         key={note}
                         type="button"
                         onClick={() => toggleExcluded(note)}
-                        className={`rounded-[2px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        className={`lg-pill px-3 py-1 text-[11px] font-medium ${
                           active
-                            ? 'border-[#1C1A17] bg-[#1C1A17] text-[#FAF8F5]'
-                            : 'border-[rgba(28,26,23,0.16)] bg-[#FAF8F5] text-[#635D54] hover:border-[#8C5A32] hover:text-[#1C1A17]'
+                            ? 'lg-pill-active border-[var(--text-primary)] text-[var(--text-primary)]'
+                            : 'lg-pill-idle'
                         }`}
                       >
                         {active ? `No ${note}` : `Avoid ${note}`}
@@ -390,7 +382,7 @@ export function AskView({
                   setTurns([]);
                   setErrorMsg(null);
                 }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-3.5 py-2 text-xs font-medium text-[#635D54] transition-colors hover:border-[#8C5A32] hover:text-[#1C1A17]"
+                className="lg-btn inline-flex min-h-[40px] items-center gap-1.5 px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Clear Thread</span>
@@ -400,7 +392,7 @@ export function AskView({
             <button
               type="submit"
               disabled={loading || !question.trim()}
-              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] bg-[#8C5A32] px-6 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF8F5] transition-colors hover:bg-[#734826] disabled:cursor-not-allowed disabled:opacity-45"
+              className="lg-btn-primary inline-flex min-h-[40px] items-center justify-center gap-2 px-6 py-2 text-xs font-semibold uppercase tracking-[0.14em] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{loading ? 'Reviewing Formulae...' : 'Consult Archive'}</span>
@@ -411,7 +403,7 @@ export function AskView({
         {/* Quiet Hairline Starter Queries */}
         {turns.length === 0 && (
           <div className="mt-8">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8E867B]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
               Starter Prompts
             </p>
             <div className="mt-3 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
@@ -420,11 +412,11 @@ export function AskView({
                   key={prompt}
                   type="button"
                   onClick={() => submitQuery(prompt)}
-                  className="group flex items-baseline justify-between gap-4 border-t border-[rgba(28,26,23,0.12)] py-3.5 text-left text-xs leading-relaxed text-[#1C1A17] transition-colors hover:text-[#8C5A32]"
+                  className="group flex items-baseline justify-between gap-4 border-t border-[var(--border-hairline)] py-3.5 text-left text-xs leading-relaxed text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
                 >
                   <span>{prompt}</span>
                   <ArrowRight
-                    className="h-3.5 w-3.5 shrink-0 text-[#8E867B] transition-transform group-hover:translate-x-0.5 group-hover:text-[#8C5A32]"
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)]"
                     aria-hidden="true"
                   />
                 </button>
@@ -436,7 +428,7 @@ export function AskView({
         {errorMsg && (
           <div
             role="alert"
-            className="mt-6 rounded-[2px] border border-[rgba(122,46,29,0.3)] bg-[#FAF0EC] px-4 py-3 text-xs leading-relaxed text-[#7A2E1D]"
+            className="mt-6 rounded-2xl border border-[#7A2E1D]/30 bg-[#FAF0EC] px-4 py-3 text-xs leading-relaxed text-[#7A2E1D] dark:bg-[#3A1E18] dark:text-[#F5B8AA]"
           >
             {errorMsg}
           </div>
@@ -462,21 +454,21 @@ export function AskView({
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.22 }}
-                  className="space-y-8 border-b border-[rgba(28,26,23,0.12)] pb-12 last:border-b-0"
+                  className="space-y-8 border-b border-[var(--border-hairline)] pb-12 last:border-b-0"
                 >
                   {/* Prompt Header */}
-                  <div className="border-b border-[rgba(28,26,23,0.1)] pb-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8E867B]">
+                  <div className="border-b border-[var(--border-hairline)] pb-4">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
                       Inquiry
                     </p>
-                    <p className="mt-1 font-display text-2xl font-semibold text-[#1C1A17]">
+                    <p className="mt-1 font-display text-2xl font-semibold text-[var(--text-primary)]">
                       {turn.prompt}
                     </p>
                   </div>
 
                   {/* Honest Mode / Price Notice */}
                   {(turn.response.notice || turn.response.priceNotice) && (
-                    <p className="rounded-[2px] border border-[rgba(28,26,23,0.12)] bg-[#EFECE4]/65 px-4 py-2.5 text-xs leading-relaxed text-[#635D54]">
+                    <p className="lg-panel rounded-2xl px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
                       {[turn.response.notice, turn.response.priceNotice].filter(Boolean).join(' ')}
                     </p>
                   )}
@@ -484,25 +476,25 @@ export function AskView({
                   {/* Editorial Advisor Notes */}
                   <div>
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h2 className="font-display text-2xl font-semibold text-[#1C1A17] sm:text-3xl">
+                      <h2 className="font-display text-2xl font-semibold text-[var(--text-primary)] sm:text-3xl">
                         {turn.response.source === 'gemini'
                           ? 'Perfumer’s Bench Notes'
                           : 'Archive Shortlist'}
                       </h2>
-                      <span className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#8C5A32]">
+                      <span className="font-mono-tabular text-[11px] uppercase tracking-wider text-[var(--accent-primary)]">
                         Limit · {effectiveLimit}{' '}
                         {effectiveLimit === 1 ? 'bottle' : 'bottles'}
                       </span>
                     </div>
 
-                    <p className="mt-3 max-w-[68ch] text-sm leading-relaxed text-[#1C1A17]">
+                    <p className="mt-3 max-w-[68ch] text-sm leading-relaxed text-[var(--text-primary)]">
                       {turn.response.answer.summary}
                     </p>
 
                     {turn.response.answer.recommendedNotes &&
                       turn.response.answer.recommendedNotes.length > 0 && (
-                        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[rgba(28,26,23,0.1)] pt-3.5 text-xs">
-                          <span className="text-[11px] uppercase tracking-wider text-[#8E867B]">
+                        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--border-hairline)] pt-3.5 text-xs">
+                          <span className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                             Explore notes:
                           </span>
                           {turn.response.answer.recommendedNotes.map((note) => (
@@ -510,7 +502,7 @@ export function AskView({
                               key={note}
                               type="button"
                               onClick={() => onSearchCatalog(note)}
-                              className="inline-flex items-center gap-1 capitalize text-[#8C5A32] underline decoration-[#8C5A32]/35 underline-offset-4 transition-colors hover:text-[#1C1A17] hover:decoration-[#1C1A17]"
+                              className="inline-flex items-center gap-1 capitalize text-[var(--accent-primary)] underline decoration-[var(--accent-primary)]/35 underline-offset-4 transition-colors hover:text-[var(--text-primary)] hover:decoration-[var(--text-primary)]"
                             >
                               <Search className="h-3 w-3" aria-hidden="true" />
                               <span>{note}</span>
@@ -523,11 +515,11 @@ export function AskView({
                   {/* Matched Catalog Bottles */}
                   {displayCatalogItems.length > 0 && (
                     <div>
-                      <div className="flex items-baseline justify-between gap-2 border-b border-[rgba(28,26,23,0.12)] pb-2.5">
-                        <h3 className="font-display text-xl font-semibold text-[#1C1A17]">
+                      <div className="flex items-baseline justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
+                        <h3 className="font-display text-xl font-semibold text-[var(--text-primary)]">
                           Matched Creations
                         </h3>
-                        <span className="font-mono-tabular text-[11px] text-[#635D54]">
+                        <span className="font-mono-tabular text-[11px] text-[var(--text-secondary)]">
                           {displayCatalogItems.length} of {effectiveLimit} requested
                         </span>
                       </div>
@@ -541,7 +533,7 @@ export function AskView({
                           return (
                             <article
                               key={item.id}
-                              className="flex flex-col justify-between border-b border-[rgba(28,26,23,0.1)] pb-6"
+                              className="flex flex-col justify-between border-b border-[var(--border-hairline)] pb-6"
                             >
                               <div>
                                 <button
@@ -558,13 +550,13 @@ export function AskView({
                                     />
                                   </div>
                                   <div className="min-w-0 flex-1">
-                                    <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8C5A32]">
+                                    <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-primary)]">
                                       {item.brandName}
                                     </p>
-                                    <p className="mt-0.5 truncate font-display text-xl font-semibold text-[#1C1A17] transition-colors group-hover:text-[#8C5A32]">
+                                    <p className="mt-0.5 truncate font-display text-xl font-semibold text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)]">
                                       {item.name}
                                     </p>
-                                    <p className="mt-1 truncate font-mono-tabular text-[11px] text-[#635D54]">
+                                    <p className="mt-1 truncate font-mono-tabular text-[11px] text-[var(--text-secondary)]">
                                       {[
                                         item.releaseYear,
                                         item.gender,
@@ -579,64 +571,55 @@ export function AskView({
                                 </button>
 
                                 {matchingRationale && (
-                                  <p className="mt-3 text-xs leading-relaxed text-[#635D54]">
+                                  <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
                                     {matchingRationale}
                                   </p>
                                 )}
 
                                 {item.mainAccords.length > 0 && (
-                                  <p className="mt-2 truncate font-mono-tabular text-[11px] capitalize text-[#8C5A32]">
+                                  <p className="mt-2 truncate font-mono-tabular text-[11px] capitalize text-[var(--accent-primary)]">
                                     {item.mainAccords.slice(0, 3).join(' · ')}
                                   </p>
                                 )}
                               </div>
 
-                              <div className="mt-4 flex flex-wrap items-center gap-3 pt-2 text-[11px]">
+                              <div className="mt-4 flex flex-wrap items-center gap-2 pt-2 text-[11px]">
                                 <button
                                   type="button"
                                   onClick={() => onToggleShelf(item)}
-                                  className={`inline-flex items-center gap-1 font-medium transition-colors ${
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium ${
                                     isOnShelf(item.id)
-                                      ? 'text-[#8C5A32]'
-                                      : 'text-[#635D54] hover:text-[#1C1A17]'
+                                      ? 'lg-btn-primary'
+                                      : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                   }`}
                                 >
                                   <Layers className="h-3 w-3" aria-hidden="true" />
                                   <span>{isOnShelf(item.id) ? 'On Shelf' : 'Shelf'}</span>
                                 </button>
-                                <span className="text-[#8E867B]/50" aria-hidden="true">
-                                  ·
-                                </span>
                                 <button
                                   type="button"
                                   onClick={() => onToggleWishlist(item)}
-                                  className={`inline-flex items-center gap-1 font-medium transition-colors ${
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium ${
                                     isWishlisted(item.id)
-                                      ? 'text-[#8C5A32]'
-                                      : 'text-[#635D54] hover:text-[#1C1A17]'
+                                      ? 'lg-btn-primary'
+                                      : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                   }`}
                                 >
                                   <Bookmark className="h-3 w-3" aria-hidden="true" />
                                   <span>{isWishlisted(item.id) ? 'Saved' : 'Save'}</span>
                                 </button>
-                                <span className="text-[#8E867B]/50" aria-hidden="true">
-                                  ·
-                                </span>
                                 <button
                                   type="button"
                                   onClick={() => onToggleCompare(item)}
-                                  className={`inline-flex items-center gap-1 font-medium transition-colors ${
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium ${
                                     isCompared(item.id)
-                                      ? 'text-[#8C5A32]'
-                                      : 'text-[#635D54] hover:text-[#1C1A17]'
+                                      ? 'lg-btn-primary'
+                                      : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                   }`}
                                 >
                                   <Scale className="h-3 w-3" aria-hidden="true" />
                                   <span>{isCompared(item.id) ? 'Compared' : 'Compare'}</span>
                                 </button>
-                                <span className="text-[#8E867B]/50" aria-hidden="true">
-                                  ·
-                                </span>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -646,7 +629,7 @@ export function AskView({
                                         : item.brandName
                                     )
                                   }
-                                  className="inline-flex items-center gap-1 font-medium text-[#8E867B] transition-colors hover:text-[#8C5A32]"
+                                  className="ml-auto inline-flex items-center gap-1 font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--accent-primary)]"
                                 >
                                   <Search className="h-3 w-3" aria-hidden="true" />
                                   <span>Similar</span>
@@ -668,7 +651,7 @@ export function AskView({
                         )
                     ).length > 0 && (
                       <div>
-                        <h3 className="font-display text-xl font-semibold text-[#1C1A17]">
+                        <h3 className="font-display text-xl font-semibold text-[var(--text-primary)]">
                           Further Directions to Sample
                         </h3>
                         <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
@@ -682,23 +665,23 @@ export function AskView({
                             .map((sug, idx) => (
                               <div
                                 key={`${sug.name}-${idx}`}
-                                className="flex flex-col justify-between border-t border-[rgba(28,26,23,0.12)] pt-4"
+                                className="flex flex-col justify-between border-t border-[var(--border-hairline)] pt-4"
                               >
                                 <div>
-                                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8C5A32]">
+                                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-primary)]">
                                     {sug.brand}
                                   </p>
-                                  <h4 className="mt-0.5 font-display text-xl font-semibold text-[#1C1A17]">
+                                  <h4 className="mt-0.5 font-display text-xl font-semibold text-[var(--text-primary)]">
                                     {sug.name}
                                   </h4>
-                                  <p className="mt-2 text-xs leading-relaxed text-[#635D54]">
+                                  <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                                     {sug.rationale}
                                   </p>
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() => onSearchCatalog(sug.searchQuery || sug.name)}
-                                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#8C5A32] hover:underline"
+                                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
                                 >
                                   <span>Search in Archive</span>
                                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -716,13 +699,13 @@ export function AskView({
 
         {/* Quiet Loading State */}
         {loading && (
-          <div className="mt-8 border-t border-[rgba(28,26,23,0.14)] pt-6">
-            <div className="flex items-center gap-2 text-xs font-medium text-[#8C5A32]">
+          <div className="mt-8 border-t border-[var(--border-hairline)] pt-6">
+            <div className="flex items-center gap-2 text-xs font-medium text-[var(--accent-primary)]">
               <Sparkles className="h-4 w-4 animate-pulse" aria-hidden="true" />
               <span>Consulting the FragranceLab archive &amp; balancing accords...</span>
             </div>
-            <div className="mt-3 h-3 w-3/4 animate-pulse bg-[#EFECE4]" />
-            <div className="mt-2 h-3 w-1/2 animate-pulse bg-[#EFECE4]" />
+            <div className="mt-3 h-3 w-3/4 animate-pulse rounded bg-[var(--bg-surface)]" />
+            <div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-[var(--bg-surface)]" />
           </div>
         )}
 

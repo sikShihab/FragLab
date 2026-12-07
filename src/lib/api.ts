@@ -4,6 +4,7 @@ import type {
   CatalogPageResponse,
   CatalogQueryFilters,
   CatalogStatus,
+  DiscoverSectionsResponse,
   Fragrance,
   ReleaseSyncResult,
   ReleaseSyncStatus,
@@ -27,6 +28,14 @@ export async function fetchCatalogFacets(signal?: AbortSignal): Promise<CatalogF
   return res.json();
 }
 
+export async function fetchDiscoverSections(signal?: AbortSignal): Promise<DiscoverSectionsResponse> {
+  const res = await fetch('/api/discover/sections', { signal });
+  if (!res.ok) {
+    throw new Error('Unable to load curated sections.');
+  }
+  return res.json();
+}
+
 export async function fetchCatalogPage(
   filters: CatalogQueryFilters,
   signal?: AbortSignal
@@ -43,6 +52,7 @@ export async function fetchCatalogPage(
   } else if (filters.note) {
     params.set('note', filters.note);
   }
+  if (filters.category && filters.category !== 'all') params.set('category', filters.category);
   if (filters.yearMin) params.set('yearMin', filters.yearMin);
   if (filters.yearMax) params.set('yearMax', filters.yearMax);
   if (filters.minRating) params.set('minRating', filters.minRating);
@@ -156,6 +166,22 @@ export async function fetchReleaseSyncStatus(signal?: AbortSignal): Promise<Rele
   const res = await fetch('/api/sync/status', { signal });
   if (!res.ok) {
     throw new Error('Unable to load release sync status.');
+  }
+  return res.json();
+}
+
+export async function triggerAutoBrowserSync(signal?: AbortSignal): Promise<{
+  skipped: boolean;
+  reason?: string;
+  result: ReleaseSyncResult | null;
+  status: ReleaseSyncStatus;
+}> {
+  const res = await fetch('/api/sync/auto-refresh', {
+    method: 'POST',
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error('Automatic release check failed.');
   }
   return res.json();
 }

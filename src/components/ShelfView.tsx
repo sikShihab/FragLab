@@ -29,6 +29,7 @@ import {
   YAxis,
 } from 'recharts';
 import { getFragranceAtmosphere } from '../lib/atmosphere';
+import type { ThemeMode } from '../lib/environments';
 import type {
   AuthUser,
   Fragrance,
@@ -45,6 +46,7 @@ interface ShelfViewProps {
   authUser?: AuthUser | null;
   authProfile?: UserProfile | null;
   syncingCollection?: boolean;
+  themeMode?: ThemeMode;
   onOpenAuth?: () => void;
   onOpenAccount?: () => void;
   onSelectFragrance: (fragrance: Fragrance) => void;
@@ -126,6 +128,7 @@ export function ShelfView({
   authUser = null,
   authProfile = null,
   syncingCollection = false,
+  themeMode = 'warm',
   onOpenAuth,
   onOpenAccount,
   onSelectFragrance,
@@ -298,60 +301,60 @@ export function ShelfView({
   return (
     <section
       aria-labelledby="shelf-heading"
-      className="min-h-[calc(100vh-68px)] bg-[#F7F4EF] text-[#1C1A17]"
+      className="min-h-[calc(100vh-68px)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
     >
       <div className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 lg:px-8">
         {/* Editorial Shelf Header */}
-        <div className="flex flex-col justify-between gap-6 border-b border-[rgba(28,26,23,0.12)] pb-7 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-6 border-b border-[var(--border-hairline)] pb-7 lg:flex-row lg:items-end">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8C5A32]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
               Curated Wardrobe
             </p>
             <h1
               id="shelf-heading"
-              className="mt-1.5 font-display text-4xl font-semibold text-[#1C1A17] sm:text-5xl"
+              className="mt-1.5 font-display text-4xl font-semibold text-[var(--text-primary)] sm:text-5xl"
             >
               My Shelf
             </h1>
-            <p className="mt-2 max-w-[60ch] text-sm text-[#635D54]">
+            <p className="mt-2 max-w-[60ch] text-sm text-[var(--text-secondary)]">
               Organize full bottles, track decants and sampling wishlists, keep wear notes, and inspect your accord balance.
             </p>
           </div>
 
-          <dl className="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-[#635D54]">
+          <dl className="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-[var(--text-secondary)]">
             <div>
-              <dt className="text-[11px] uppercase tracking-wider text-[#8E867B]">Bottles</dt>
-              <dd className="mt-0.5 font-mono-tabular text-lg font-semibold text-[#1C1A17]">
+              <dt className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Bottles</dt>
+              <dd className="mt-0.5 font-mono-tabular text-lg font-semibold text-[var(--text-primary)]">
                 {fullBottles}
               </dd>
             </div>
-            <div className="h-7 w-px bg-[rgba(28,26,23,0.12)]" aria-hidden="true" />
+            <div className="h-7 w-px bg-[var(--border-hairline)]" aria-hidden="true" />
             <div>
-              <dt className="text-[11px] uppercase tracking-wider text-[#8E867B]">Decants &amp; Vials</dt>
-              <dd className="mt-0.5 font-mono-tabular text-lg font-semibold text-[#1C1A17]">
+              <dt className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Decants &amp; Vials</dt>
+              <dd className="mt-0.5 font-mono-tabular text-lg font-semibold text-[var(--text-primary)]">
                 {decantsCount}
               </dd>
             </div>
-            <div className="h-7 w-px bg-[rgba(28,26,23,0.12)]" aria-hidden="true" />
+            <div className="h-7 w-px bg-[var(--border-hairline)]" aria-hidden="true" />
             <div>
-              <dt className="text-[11px] uppercase tracking-wider text-[#8E867B]">Wishlist</dt>
-              <dd className="mt-0.5 font-mono-tabular text-lg font-semibold text-[#1C1A17]">
+              <dt className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Wishlist</dt>
+              <dd className="mt-0.5 font-mono-tabular text-lg font-semibold text-[var(--text-primary)]">
                 {wishlistEntries.length}
               </dd>
             </div>
-            <div className="h-7 w-px bg-[rgba(28,26,23,0.12)]" aria-hidden="true" />
+            <div className="h-7 w-px bg-[var(--border-hairline)]" aria-hidden="true" />
             <div>
-              <dt className="text-[11px] uppercase tracking-wider text-[#8E867B]">Wears</dt>
-              <dd className="mt-0.5 font-mono-tabular text-lg font-semibold text-[#8C5A32]">
+              <dt className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Wears</dt>
+              <dd className="mt-0.5 font-mono-tabular text-lg font-semibold text-[var(--accent-primary)]">
                 {totalWears}
               </dd>
             </div>
             {avgRating !== '—' && (
               <>
-                <div className="h-7 w-px bg-[rgba(28,26,23,0.12)]" aria-hidden="true" />
+                <div className="h-7 w-px bg-[var(--border-hairline)]" aria-hidden="true" />
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wider text-[#8E867B]">Avg Rating</dt>
-                  <dd className="mt-0.5 font-mono-tabular text-lg font-semibold text-[#1C1A17]">
+                  <dt className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Avg Rating</dt>
+                  <dd className="mt-0.5 font-mono-tabular text-lg font-semibold text-[var(--text-primary)]">
                     {avgRating} ★
                   </dd>
                 </div>
@@ -361,22 +364,22 @@ export function ShelfView({
         </div>
 
         {/* Collector Account Sync Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(28,26,23,0.12)] bg-[#EFECE4]/50 px-4 py-3 text-xs">
+        <div className="lg-panel mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs">
           {authUser ? (
             <>
-              <div className="flex items-center gap-2 text-[#1C1A17]">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#6C8070]" aria-hidden="true" />
+              <div className="flex items-center gap-2 text-[var(--text-primary)]">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--chart-sage)]" aria-hidden="true" />
                 <span>
                   <span className="font-semibold">
                     {authProfile?.displayName || authUser.email.split('@')[0]}
                   </span>
                   {authProfile?.username ? (
-                    <span className="ml-1.5 font-mono-tabular text-[#635D54]">
+                    <span className="ml-1.5 font-mono-tabular text-[var(--text-secondary)]">
                       @{authProfile.username}
                     </span>
                   ) : null}
-                  <span className="mx-2 text-[#8E867B]">·</span>
-                  <span className="text-[#635D54]">
+                  <span className="mx-2 text-[var(--text-muted)]">·</span>
+                  <span className="text-[var(--text-secondary)]">
                     {syncingCollection
                       ? 'Syncing wardrobe with database…'
                       : 'Saved to your account across sign-outs'}
@@ -387,7 +390,7 @@ export function ShelfView({
                 <button
                   type="button"
                   onClick={onOpenAccount}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#8C5A32] hover:underline"
+                  className="lg-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 font-semibold text-[var(--accent-primary)]"
                 >
                   <User className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Collector Profile</span>
@@ -396,14 +399,14 @@ export function ShelfView({
             </>
           ) : (
             <>
-              <p className="text-[#635D54]">
+              <p className="text-[var(--text-secondary)]">
                 Browsing as guest. Sign in or create an account to persist your bottles, decants, batch codes, and wishlist across sign-outs.
               </p>
               {onOpenAuth && (
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#8C5A32] bg-[#FAF8F5] px-3 py-1.5 font-semibold text-[#8C5A32] transition-colors hover:bg-[#8C5A32] hover:text-[#FAF8F5]"
+                  className="lg-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 font-semibold text-[var(--accent-primary)]"
                 >
                   <User className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Sign In / Sync Shelf</span>
@@ -413,39 +416,41 @@ export function ShelfView({
           )}
         </div>
 
-        {/* Clean Top Navigation Tabs */}
-        <div
-          role="tablist"
-          aria-label="Shelf sections"
-          className="flex items-center gap-6 overflow-x-auto border-b border-[rgba(28,26,23,0.12)] no-scrollbar"
-        >
-          {(
-            [
-              { id: 'owned', label: `Owned (${entries.length})` },
-              { id: 'decants', label: `Decants (${decantsCount})` },
-              { id: 'wishlist', label: `Wishlist (${wishlistEntries.length})` },
-              { id: 'journal', label: `Wear Journal (${totalWears})` },
-              { id: 'analytics', label: 'Wardrobe Analytics' },
-            ] as Array<{ id: ShelfSectionTab; label: string }>
-          ).map((tab) => {
-            const selected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setActiveTab(tab.id)}
-                className={`whitespace-nowrap shrink-0 border-b-2 py-3.5 text-xs font-semibold uppercase tracking-[0.12em] transition-colors ${
-                  selected
-                    ? 'border-[#8C5A32] text-[#1C1A17]'
-                    : 'border-transparent text-[#635D54] hover:text-[#1C1A17]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        {/* Liquid Glass Section Tabs */}
+        <div className="mt-5 border-b border-[var(--border-hairline)] pb-4">
+          <div
+            role="tablist"
+            aria-label="Shelf sections"
+            className="lg-pill-track inline-flex max-w-full items-center gap-1 overflow-x-auto p-1 no-scrollbar"
+          >
+            {(
+              [
+                { id: 'owned', label: `Owned (${entries.length})` },
+                { id: 'decants', label: `Decants (${decantsCount})` },
+                { id: 'wishlist', label: `Wishlist (${wishlistEntries.length})` },
+                { id: 'journal', label: `Wear Journal (${totalWears})` },
+                { id: 'analytics', label: 'Wardrobe Analytics' },
+              ] as Array<{ id: ShelfSectionTab; label: string }>
+            ).map((tab) => {
+              const selected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`lg-pill whitespace-nowrap shrink-0 px-3.5 py-1.5 text-xs font-semibold tracking-[0.04em] ${
+                    selected
+                      ? 'lg-pill-active text-[var(--text-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Tab: Wishlist */}
@@ -466,18 +471,18 @@ export function ShelfView({
         ) : activeTab === 'journal' ? (
           <div className="pt-8">
             {entries.length === 0 ? (
-              <div className="border-y border-[rgba(28,26,23,0.12)] py-14 text-center">
-                <Clock className="mx-auto h-7 w-7 text-[#8C5A32]" aria-hidden="true" />
-                <h2 className="mt-3 font-display text-2xl font-semibold text-[#1C1A17]">
+              <div className="lg-panel rounded-2xl py-14 px-6 text-center">
+                <Clock className="mx-auto h-7 w-7 text-[var(--accent-primary)]" aria-hidden="true" />
+                <h2 className="mt-3 font-display text-2xl font-semibold text-[var(--text-primary)]">
                   Add bottles to begin logging wears
                 </h2>
-                <p className="mx-auto mt-2 max-w-[46ch] text-sm text-[#635D54]">
+                <p className="mx-auto mt-2 max-w-[46ch] text-sm text-[var(--text-secondary)]">
                   Collect fragrances from the Archive to record daily wears and seasonal rotation notes.
                 </p>
                 <button
                   type="button"
                   onClick={onBrowseCatalog}
-                  className="mt-6 inline-flex min-h-[42px] items-center gap-2 rounded-[2px] bg-[#8C5A32] px-5 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF8F5] hover:bg-[#734826]"
+                  className="lg-btn-primary mt-6 inline-flex min-h-[42px] items-center gap-2 px-6 text-xs font-semibold uppercase tracking-[0.14em]"
                 >
                   <span>Browse Archive</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -486,13 +491,13 @@ export function ShelfView({
             ) : (
               <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
                 <div className="lg:col-span-5">
-                  <h2 className="font-display text-2xl font-semibold text-[#1C1A17]">
+                  <h2 className="font-display text-2xl font-semibold text-[var(--text-primary)]">
                     Quick Log
                   </h2>
-                  <p className="mt-1 text-xs text-[#635D54]">
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
                     Tap any bottle to record today&apos;s wear.
                   </p>
-                  <div className="mt-4 divide-y divide-[rgba(28,26,23,0.1)] border-y border-[rgba(28,26,23,0.12)]">
+                  <div className="mt-4 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
                     {entries.map((entry) => (
                       <div
                         key={entry.fragrance.id}
@@ -503,19 +508,19 @@ export function ShelfView({
                           onClick={() => onSelectFragrance(entry.fragrance)}
                           className="min-w-0 flex-1 text-left"
                         >
-                          <p className="truncate font-display text-base font-semibold text-[#1C1A17] hover:text-[#8C5A32]">
+                          <p className="truncate font-display text-base font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)]">
                             {entry.fragrance.name}
                           </p>
-                          <p className="truncate font-mono-tabular text-[11px] text-[#635D54]">
+                          <p className="truncate font-mono-tabular text-[11px] text-[var(--text-secondary)]">
                             {entry.fragrance.brandName} · {entry.wearCount || 0} wears
                           </p>
                         </button>
                         <button
                           type="button"
                           onClick={() => onLogWear(entry.fragrance.id)}
-                          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-3 text-xs font-medium text-[#1C1A17] transition-colors hover:border-[#8C5A32] hover:text-[#8C5A32]"
+                          className="lg-btn inline-flex h-8 shrink-0 items-center gap-1 px-3.5 text-xs font-medium"
                         >
-                          <Plus className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
+                          <Plus className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                           <span>Log Wear</span>
                         </button>
                       </div>
@@ -524,15 +529,15 @@ export function ShelfView({
                 </div>
 
                 <div className="lg:col-span-7">
-                  <h2 className="font-display text-2xl font-semibold text-[#1C1A17]">
+                  <h2 className="font-display text-2xl font-semibold text-[var(--text-primary)]">
                     Wear Timeline
                   </h2>
                   {recentWearJournal.length === 0 ? (
-                    <p className="mt-4 text-sm text-[#635D54]">
+                    <p className="mt-4 text-sm text-[var(--text-secondary)]">
                       No wears logged yet. Use Quick Log on the left or Log Wear on any shelf bottle.
                     </p>
                   ) : (
-                    <ul className="mt-4 divide-y divide-[rgba(28,26,23,0.1)] border-y border-[rgba(28,26,23,0.12)]">
+                    <ul className="mt-4 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
                       {recentWearJournal.slice(0, 30).map((ev, idx) => (
                         <li
                           key={`${ev.fragrance.id}-${ev.timestamp}-${idx}`}
@@ -541,14 +546,14 @@ export function ShelfView({
                           <button
                             type="button"
                             onClick={() => onSelectFragrance(ev.fragrance)}
-                            className="min-w-0 text-left hover:text-[#8C5A32]"
+                            className="min-w-0 text-left hover:text-[var(--accent-primary)]"
                           >
-                            <span className="font-semibold text-[#1C1A17]">
+                            <span className="font-semibold text-[var(--text-primary)]">
                               {ev.fragrance.name}
                             </span>{' '}
-                            <span className="text-[#635D54]">— {ev.fragrance.brandName}</span>
+                            <span className="text-[var(--text-secondary)]">— {ev.fragrance.brandName}</span>
                           </button>
-                          <span className="shrink-0 font-mono-tabular text-[11px] text-[#8E867B]">
+                          <span className="shrink-0 font-mono-tabular text-[11px] text-[var(--text-muted)]">
                             {new Date(ev.timestamp).toLocaleDateString(undefined, {
                               month: 'short',
                               day: 'numeric',
@@ -566,28 +571,28 @@ export function ShelfView({
         ) : activeTab === 'analytics' ? (
           <div className="pt-8">
             {entries.length === 0 ? (
-              <div className="border-y border-[rgba(28,26,23,0.12)] py-14 text-center">
-                <BarChart3 className="mx-auto h-7 w-7 text-[#8C5A32]" aria-hidden="true" />
-                <h2 className="mt-3 font-display text-2xl font-semibold text-[#1C1A17]">
+              <div className="lg-panel rounded-2xl py-14 px-6 text-center">
+                <BarChart3 className="mx-auto h-7 w-7 text-[var(--accent-primary)]" aria-hidden="true" />
+                <h2 className="mt-3 font-display text-2xl font-semibold text-[var(--text-primary)]">
                   No bottles indexed on your shelf yet
                 </h2>
-                <p className="mx-auto mt-2 max-w-[46ch] text-sm text-[#635D54]">
+                <p className="mx-auto mt-2 max-w-[46ch] text-sm text-[var(--text-secondary)]">
                   Collect fragrances to view accord distribution, wardrobe coverage, and top houses.
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-                <div className="rounded-[2px] border border-[rgba(28,26,23,0.12)] bg-[#FAF8F5] p-6 lg:col-span-7">
+                <div className="lg-panel rounded-2xl p-6 lg:col-span-7">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8C5A32]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
                         Collection Balance
                       </p>
-                      <h2 className="mt-1 font-display text-2xl font-semibold text-[#1C1A17]">
+                      <h2 className="mt-1 font-display text-2xl font-semibold text-[var(--text-primary)]">
                         Wardrobe Accord Distribution
                       </h2>
                     </div>
-                    <span className="font-mono-tabular text-xs text-[#635D54]">
+                    <span className="font-mono-tabular text-xs text-[var(--text-secondary)]">
                       {entries.length} {entries.length === 1 ? 'bottle' : 'bottles'}
                     </span>
                   </div>
@@ -602,36 +607,36 @@ export function ShelfView({
                         >
                           <CartesianGrid
                             horizontal={false}
-                            stroke="rgba(28,26,23,0.1)"
+                            stroke="var(--border-hairline)"
                             strokeDasharray="2 3"
                           />
                           <XAxis
                             type="number"
                             allowDecimals={false}
-                            tick={{ fill: '#635D54', fontSize: 11 }}
-                            axisLine={{ stroke: 'rgba(28,26,23,0.14)' }}
+                            tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
+                            axisLine={{ stroke: 'var(--border-hairline-strong)' }}
                             tickLine={false}
                           />
                           <YAxis
                             type="category"
                             dataKey="accord"
                             width={108}
-                            tick={{ fill: '#1C1A17', fontSize: 12 }}
+                            tick={{ fill: 'var(--text-primary)', fontSize: 12 }}
                             axisLine={false}
                             tickLine={false}
                           />
                           <Tooltip
                             cursor={{ fill: 'rgba(140,90,50,0.08)' }}
                             contentStyle={{
-                              backgroundColor: '#FAF8F5',
-                              border: '1px solid rgba(28,26,23,0.18)',
-                              borderRadius: 2,
-                              color: '#1C1A17',
+                              backgroundColor: 'var(--bg-elevated)',
+                              border: '1px solid var(--border-hairline-strong)',
+                              borderRadius: 12,
+                              color: 'var(--text-primary)',
                               fontSize: 12,
-                              boxShadow: 'none',
+                              boxShadow: 'var(--lg-shadow)',
                             }}
                           />
-                          <Bar dataKey="count" radius={0} barSize={12}>
+                          <Bar dataKey="count" radius={[0, 4, 4, 0]} barSize={12}>
                             {accordAnalytics.map((_, idx) => (
                               <Cell
                                 key={idx}
@@ -646,45 +651,45 @@ export function ShelfView({
                 </div>
 
                 <div className="space-y-6 lg:col-span-5">
-                  <div className="border-t border-[rgba(28,26,23,0.14)] pt-5">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8C5A32]">
+                  <div className="border-t border-[var(--border-hairline)] pt-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
                       Seasonal Assessment
                     </p>
-                    <p className="mt-2 text-sm leading-relaxed text-[#1C1A17]">{balanceInsight}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--text-primary)]">{balanceInsight}</p>
                     {missingFamilies.length > 0 && (
-                      <p className="mt-3 text-xs text-[#635D54]">
-                        <span className="font-semibold text-[#1C1A17]">Unrepresented families:</span>{' '}
+                      <p className="mt-3 text-xs text-[var(--text-secondary)]">
+                        <span className="font-semibold text-[var(--text-primary)]">Unrepresented families:</span>{' '}
                         {missingFamilies.join(' · ')}
                       </p>
                     )}
                   </div>
 
-                  <dl className="grid grid-cols-2 gap-4 border-y border-[rgba(28,26,23,0.12)] py-5 text-xs">
+                  <dl className="grid grid-cols-2 gap-4 border-y border-[var(--border-hairline)] py-5 text-xs">
                     <div>
-                      <dt className="text-[11px] uppercase tracking-wider text-[#8E867B]">
+                      <dt className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                         Top House
                       </dt>
-                      <dd className="mt-1 truncate font-medium text-[#1C1A17]">{topHouse}</dd>
+                      <dd className="mt-1 truncate font-medium text-[var(--text-primary)]">{topHouse}</dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] uppercase tracking-wider text-[#8E867B]">
+                      <dt className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                         Most Worn
                       </dt>
-                      <dd className="mt-1 truncate font-medium text-[#8C5A32]">{mostWorn}</dd>
+                      <dd className="mt-1 truncate font-medium text-[var(--accent-primary)]">{mostWorn}</dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] uppercase tracking-wider text-[#8E867B]">
+                      <dt className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                         Shelf Tiers
                       </dt>
-                      <dd className="mt-1 font-mono-tabular font-medium text-[#1C1A17]">
+                      <dd className="mt-1 font-mono-tabular font-medium text-[var(--text-primary)]">
                         {availableTiers.length}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] uppercase tracking-wider text-[#8E867B]">
+                      <dt className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                         Wishlist Saved
                       </dt>
-                      <dd className="mt-1 font-mono-tabular font-medium text-[#1C1A17]">
+                      <dd className="mt-1 font-mono-tabular font-medium text-[var(--text-primary)]">
                         {wishlistEntries.length}
                       </dd>
                     </div>
@@ -697,24 +702,28 @@ export function ShelfView({
           /* Tabs: Owned & Decants */
           <div className="pt-8">
             {entries.length === 0 ? (
-              <div className="border-y border-[rgba(28,26,23,0.12)] py-16 text-center">
+              <div className="lg-panel rounded-2xl py-16 px-6 text-center">
                 <img
-                  src="/assets/aistudio/fragrancelab-symbol-dark_f7682df2.png"
+                  src={
+                    themeMode === 'dark'
+                      ? '/assets/aistudio/fragrancelab-symbol-white_28626509.png'
+                      : '/assets/aistudio/fragrancelab-symbol-dark_f7682df2.png'
+                  }
                   alt=""
                   aria-hidden="true"
                   className="mx-auto h-11 w-11 object-contain opacity-80"
                 />
-                <h2 className="mt-5 font-display text-3xl font-semibold text-[#1C1A17]">
+                <h2 className="mt-5 font-display text-3xl font-semibold text-[var(--text-primary)]">
                   Your shelf is awaiting its first bottle
                 </h2>
-                <p className="mx-auto mt-2.5 max-w-[48ch] text-sm leading-relaxed text-[#635D54]">
+                <p className="mx-auto mt-2.5 max-w-[48ch] text-sm leading-relaxed text-[var(--text-secondary)]">
                   Collect fragrances from the Archive or Scent Finder to group them onto custom shelves, record batch or wear notes, and track wears.
                 </p>
                 <div className="mt-7 flex flex-wrap justify-center gap-3">
                   <button
                     type="button"
                     onClick={onBrowseCatalog}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-[2px] bg-[#8C5A32] px-6 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF8F5] transition-colors hover:bg-[#734826]"
+                    className="lg-btn-primary inline-flex min-h-[42px] items-center gap-2 px-6 py-2 text-xs font-semibold uppercase tracking-[0.14em]"
                   >
                     <span>Browse Archive</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -723,9 +732,9 @@ export function ShelfView({
                     <button
                       type="button"
                       onClick={() => setActiveTab('wishlist')}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1C1A17] hover:border-[#8C5A32]"
+                      className="lg-btn inline-flex min-h-[42px] items-center gap-2 px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em]"
                     >
-                      <Bookmark className="h-3.5 w-3.5 text-[#8C5A32]" aria-hidden="true" />
+                      <Bookmark className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                       <span>View Wishlist ({wishlistEntries.length})</span>
                     </button>
                   )}
@@ -733,16 +742,16 @@ export function ShelfView({
               </div>
             ) : (
               <div className="space-y-8">
-                {/* Quiet Shelf Toolbar */}
-                <div className="flex flex-col justify-between gap-4 border-b border-[rgba(28,26,23,0.12)] pb-4 lg:flex-row lg:items-center">
-                  <div className="inline-flex flex-wrap items-center gap-1 rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#FAF8F5] p-1">
+                {/* Liquid Glass Shelf Toolbar */}
+                <div className="flex flex-col justify-between gap-4 border-b border-[var(--border-hairline)] pb-4 lg:flex-row lg:items-center">
+                  <div className="lg-pill-track inline-flex flex-wrap items-center gap-1 p-1">
                     <button
                       type="button"
                       onClick={() => setDisplayMode('gallery')}
-                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium whitespace-nowrap transition-colors ${
+                      className={`lg-pill inline-flex min-h-[34px] items-center gap-1.5 px-3.5 text-xs font-medium whitespace-nowrap ${
                         displayMode === 'gallery'
-                          ? 'bg-[#8C5A32] text-[#FAF8F5]'
-                          : 'text-[#635D54] hover:text-[#1C1A17]'
+                          ? 'lg-pill-active text-[var(--text-primary)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       <Layers className="h-3.5 w-3.5" aria-hidden="true" />
@@ -751,10 +760,10 @@ export function ShelfView({
                     <button
                       type="button"
                       onClick={() => setDisplayMode('ledger')}
-                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium whitespace-nowrap transition-colors ${
+                      className={`lg-pill inline-flex min-h-[34px] items-center gap-1.5 px-3.5 text-xs font-medium whitespace-nowrap ${
                         displayMode === 'ledger'
-                          ? 'bg-[#8C5A32] text-[#FAF8F5]'
-                          : 'text-[#635D54] hover:text-[#1C1A17]'
+                          ? 'lg-pill-active text-[var(--text-primary)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
@@ -768,7 +777,7 @@ export function ShelfView({
                         aria-label="Filter by shelf tier"
                         value={tierFilter}
                         onChange={(e) => setTierFilter(e.target.value)}
-                        className="h-9 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-3 text-xs text-[#1C1A17] focus:border-[#8C5A32] focus:outline-none"
+                        className="lg-input h-9 px-3 text-xs"
                       >
                         <option value="all">All Shelves ({availableTiers.length})</option>
                         {availableTiers.map((tier) => (
@@ -784,7 +793,7 @@ export function ShelfView({
                       aria-label="Sort shelf"
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as ShelfSort)}
-                      className="h-9 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-3 text-xs text-[#1C1A17] focus:border-[#8C5A32] focus:outline-none"
+                      className="lg-input h-9 px-3 text-xs"
                     >
                       <option value="custom">Sort: Custom Order</option>
                       <option value="brand">Sort: House (A–Z)</option>
@@ -796,13 +805,13 @@ export function ShelfView({
                 </div>
 
                 {filteredAndSortedEntries.length === 0 ? (
-                  <div className="border-y border-[rgba(28,26,23,0.12)] py-12 text-center">
-                    <p className="font-display text-2xl font-semibold text-[#1C1A17]">
+                  <div className="lg-panel rounded-2xl py-12 px-6 text-center">
+                    <p className="font-display text-2xl font-semibold text-[var(--text-primary)]">
                       {activeTab === 'decants'
                         ? 'No decants or sample vials recorded yet'
                         : 'No bottles match the selected shelf tier'}
                     </p>
-                    <p className="mt-2 text-xs text-[#635D54]">
+                    <p className="mt-2 text-xs text-[var(--text-secondary)]">
                       {activeTab === 'decants'
                         ? 'Switch any bottle format to Decant or Sample in Ledger & Notes.'
                         : 'Reset the shelf filter to view all collected bottles.'}
@@ -811,7 +820,7 @@ export function ShelfView({
                       <button
                         type="button"
                         onClick={() => setTierFilter('all')}
-                        className="mt-4 inline-flex min-h-[36px] items-center rounded-[2px] border border-[rgba(28,26,23,0.2)] px-4 text-xs font-medium text-[#1C1A17] hover:border-[#8C5A32]"
+                        className="lg-btn mt-4 inline-flex min-h-[36px] items-center px-4 text-xs font-medium"
                       >
                         Reset Tier Filter
                       </button>
@@ -823,7 +832,7 @@ export function ShelfView({
                       const isRenaming = editingShelf === shelfTitle;
                       return (
                         <div key={shelfTitle}>
-                          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(28,26,23,0.12)] pb-3.5">
+                          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-3.5">
                             {isRenaming ? (
                               <form
                                 onSubmit={(e) => {
@@ -839,12 +848,12 @@ export function ShelfView({
                                   value={shelfDraft}
                                   onChange={(e) => setShelfDraft(e.target.value)}
                                   aria-label="Custom shelf name"
-                                  className="h-9 rounded-[2px] border border-[#8C5A32] bg-[#FAF8F5] px-3 text-sm text-[#1C1A17] focus:outline-none"
+                                  className="lg-input h-9 px-3 text-sm"
                                 />
                                 <button
                                   type="submit"
                                   aria-label="Save shelf name"
-                                  className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] bg-[#8C5A32] text-[#FAF8F5] hover:bg-[#734826]"
+                                  className="lg-btn-primary inline-flex h-9 w-9 items-center justify-center"
                                 >
                                   <Check className="h-4 w-4" />
                                 </button>
@@ -852,14 +861,14 @@ export function ShelfView({
                                   type="button"
                                   aria-label="Cancel rename"
                                   onClick={() => setEditingShelf(null)}
-                                  className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-[rgba(28,26,23,0.18)] text-[#635D54]"
+                                  className="lg-btn inline-flex h-9 w-9 items-center justify-center text-[var(--text-secondary)]"
                                 >
                                   <X className="h-4 w-4" />
                                 </button>
                               </form>
                             ) : (
                               <div className="flex items-center gap-2.5">
-                                <h2 className="font-display text-2xl font-semibold text-[#1C1A17]">
+                                <h2 className="font-display text-2xl font-semibold text-[var(--text-primary)]">
                                   {shelfTitle}
                                 </h2>
                                 <button
@@ -869,14 +878,14 @@ export function ShelfView({
                                     setEditingShelf(shelfTitle);
                                     setShelfDraft(shelfTitle);
                                   }}
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-[#8E867B] transition-colors hover:bg-[#EFECE4] hover:text-[#8C5A32]"
+                                  className="lg-btn inline-flex h-7 w-7 items-center justify-center text-[var(--text-muted)] hover:text-[var(--accent-primary)]"
                                 >
                                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                                 </button>
                               </div>
                             )}
 
-                            <span className="font-mono-tabular text-xs text-[#635D54]">
+                            <span className="font-mono-tabular text-xs text-[var(--text-secondary)]">
                               {shelfItems.length}{' '}
                               {shelfItems.length === 1 ? 'bottle' : 'bottles'}
                             </span>
@@ -903,7 +912,7 @@ export function ShelfView({
                                   type="button"
                                   onClick={() => onSelectFragrance(entry.fragrance)}
                                   aria-label={`Inspect ${entry.fragrance.name} by ${entry.fragrance.brandName}`}
-                                  className="w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8C5A32]"
+                                  className="w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-primary)]"
                                 >
                                   <FragranceImageFrame
                                     name={entry.fragrance.name}
@@ -912,34 +921,34 @@ export function ShelfView({
                                     size="card"
                                     interactiveTilt
                                   />
-                                  <p className="mt-3 truncate text-[11px] font-medium uppercase tracking-[0.14em] text-[#635D54]">
+                                  <p className="mt-3 truncate text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--text-secondary)]">
                                     {entry.fragrance.brandName}
                                   </p>
-                                  <p className="mt-0.5 truncate font-display text-lg font-semibold text-[#1C1A17] transition-colors group-hover:text-[#8C5A32]">
+                                  <p className="mt-0.5 truncate font-display text-lg font-semibold text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)]">
                                     {entry.fragrance.name}
                                   </p>
                                 </button>
 
-                                <p className="mt-1 font-mono-tabular text-[11px] text-[#8E867B]">
+                                <p className="mt-1 font-mono-tabular text-[11px] text-[var(--text-muted)]">
                                   {entry.format}
                                   {entry.batchCode ? ` · #${entry.batchCode}` : ''}
                                   {entry.personalRating ? ` · ${entry.personalRating}/5 ★` : ''}
                                   {entry.wearCount ? ` · ${entry.wearCount} wears` : ''}
                                 </p>
                                 {(entry.wearNotes || entry.occasion) && (
-                                  <p className="mt-1 truncate text-xs italic text-[#635D54]">
+                                  <p className="mt-1 truncate text-xs italic text-[var(--text-secondary)]">
                                     {entry.wearNotes || entry.occasion}
                                   </p>
                                 )}
 
-                                <div className="mt-2.5 flex items-center gap-1.5 border-t border-[rgba(28,26,23,0.1)] pt-2.5">
+                                <div className="mt-2.5 flex items-center gap-1.5 border-t border-[var(--border-hairline)] pt-2.5">
                                   {sortBy === 'custom' && tierFilter === 'all' && activeTab === 'owned' && (
                                     <>
                                       <button
                                         type="button"
                                         onClick={() => moveRelative(entry.fragrance.id, -1)}
                                         aria-label={`Move ${entry.fragrance.name} left`}
-                                        className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-[rgba(28,26,23,0.14)] text-[#635D54] hover:border-[#8C5A32] hover:text-[#1C1A17]"
+                                        className="lg-btn inline-flex h-7 w-7 items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                                       >
                                         <ArrowLeft className="h-3 w-3" />
                                       </button>
@@ -947,7 +956,7 @@ export function ShelfView({
                                         type="button"
                                         onClick={() => moveRelative(entry.fragrance.id, 1)}
                                         aria-label={`Move ${entry.fragrance.name} right`}
-                                        className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-[rgba(28,26,23,0.14)] text-[#635D54] hover:border-[#8C5A32] hover:text-[#1C1A17]"
+                                        className="lg-btn inline-flex h-7 w-7 items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                                       >
                                         <ArrowRight className="h-3 w-3" />
                                       </button>
@@ -956,9 +965,9 @@ export function ShelfView({
                                   <button
                                     type="button"
                                     onClick={() => onLogWear(entry.fragrance.id)}
-                                    className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-2.5 text-[11px] font-medium text-[#1C1A17] transition-colors hover:border-[#8C5A32] hover:text-[#8C5A32]"
+                                    className="lg-btn inline-flex h-7 items-center gap-1 px-3 text-[11px] font-medium"
                                   >
-                                    <Plus className="h-3 w-3 text-[#8C5A32]" />
+                                    <Plus className="h-3 w-3 text-[var(--accent-primary)]" />
                                     <span>Log Wear</span>
                                   </button>
                                 </div>
@@ -967,7 +976,7 @@ export function ShelfView({
                           </div>
 
                           {sortBy === 'custom' && tierFilter === 'all' && activeTab === 'owned' && (
-                            <p className="mt-5 flex items-center gap-1.5 text-[11px] text-[#8E867B]">
+                            <p className="mt-5 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
                               <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>
                                 Drag bottles or use arrow buttons to arrange shelf order; open Ledger &amp; Notes to edit formats, ratings, or wear notes.
@@ -984,12 +993,12 @@ export function ShelfView({
                     {filteredAndSortedEntries.map((entry) => (
                       <article
                         key={entry.fragrance.id}
-                        className="flex flex-col gap-5 border-t border-[rgba(28,26,23,0.12)] pt-5 sm:flex-row"
+                        className="flex flex-col gap-5 border-t border-[var(--border-hairline)] pt-5 sm:flex-row"
                       >
                         <button
                           type="button"
                           onClick={() => onSelectFragrance(entry.fragrance)}
-                          className="w-28 shrink-0 self-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C5A32]"
+                          className="w-28 shrink-0 self-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
                         >
                           <FragranceImageFrame
                             name={entry.fragrance.name}
@@ -1001,19 +1010,19 @@ export function ShelfView({
 
                         <div className="flex flex-1 flex-col justify-between">
                           <div>
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8C5A32]">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
                               {entry.fragrance.brandName}
                             </p>
                             <button
                               type="button"
                               onClick={() => onSelectFragrance(entry.fragrance)}
-                              className="mt-0.5 text-left font-display text-2xl font-semibold text-[#1C1A17] hover:text-[#8C5A32]"
+                              className="mt-0.5 text-left font-display text-2xl font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
                             >
                               {entry.fragrance.name}
                             </button>
 
                             <div className="mt-3 grid grid-cols-2 gap-2.5">
-                              <label className="text-[11px] text-[#635D54]">
+                              <label className="text-[11px] text-[var(--text-secondary)]">
                                 Format
                                 <select
                                   value={entry.format}
@@ -1022,7 +1031,7 @@ export function ShelfView({
                                       format: e.target.value as ShelfEntry['format'],
                                     })
                                   }
-                                  className="mt-1 h-9 w-full rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-2 text-xs text-[#1C1A17]"
+                                  className="lg-input mt-1 h-9 w-full px-2.5 text-xs"
                                 >
                                   <option value="Full Bottle">Full Bottle</option>
                                   <option value="Decant">Decant</option>
@@ -1030,7 +1039,7 @@ export function ShelfView({
                                 </select>
                               </label>
 
-                              <label className="text-[11px] text-[#635D54]">
+                              <label className="text-[11px] text-[var(--text-secondary)]">
                                 Personal Rating
                                 <select
                                   value={entry.personalRating ?? ''}
@@ -1041,7 +1050,7 @@ export function ShelfView({
                                         : null,
                                     })
                                   }
-                                  className="mt-1 h-9 w-full rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-2 font-mono-tabular text-xs text-[#1C1A17]"
+                                  className="lg-input mt-1 h-9 w-full px-2.5 font-mono-tabular text-xs"
                                 >
                                   <option value="">Unrated</option>
                                   <option value="5">5 / 5 — Signature</option>
@@ -1054,7 +1063,7 @@ export function ShelfView({
                             </div>
 
                             <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                              <label className="text-[11px] text-[#635D54]">
+                              <label className="text-[11px] text-[var(--text-secondary)]">
                                 Shelf Tier
                                 <input
                                   type="text"
@@ -1065,11 +1074,11 @@ export function ShelfView({
                                     })
                                   }
                                   placeholder="Shelf tier..."
-                                  className="mt-1 h-9 w-full rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-2.5 text-xs text-[#1C1A17] focus:border-[#8C5A32] focus:outline-none"
+                                  className="lg-input mt-1 h-9 w-full px-3 text-xs"
                                 />
                               </label>
 
-                              <label className="text-[11px] text-[#635D54]">
+                              <label className="text-[11px] text-[var(--text-secondary)]">
                                 Batch Code
                                 <input
                                   type="text"
@@ -1080,12 +1089,12 @@ export function ShelfView({
                                     })
                                   }
                                   placeholder="e.g. A34 · 2024"
-                                  className="mt-1 h-9 w-full rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-2.5 font-mono-tabular text-xs text-[#1C1A17] focus:border-[#8C5A32] focus:outline-none"
+                                  className="lg-input mt-1 h-9 w-full px-3 font-mono-tabular text-xs"
                                 />
                               </label>
                             </div>
 
-                            <label className="mt-2.5 block text-[11px] text-[#635D54]">
+                            <label className="mt-2.5 block text-[11px] text-[var(--text-secondary)]">
                               Wear Notes
                               <input
                                 type="text"
@@ -1097,28 +1106,28 @@ export function ShelfView({
                                   })
                                 }
                                 placeholder="Autumn evenings, 3 sprays, drydown notes..."
-                                className="mt-1 h-9 w-full rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-2.5 text-xs text-[#1C1A17] focus:border-[#8C5A32] focus:outline-none"
+                                className="lg-input mt-1 h-9 w-full px-3 text-xs"
                               />
                             </label>
                           </div>
 
-                          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[rgba(28,26,23,0.1)] pt-3">
+                          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
                             <button
                               type="button"
                               onClick={() => onLogWear(entry.fragrance.id)}
-                              className="inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] px-2.5 text-xs font-medium text-[#1C1A17] hover:border-[#8C5A32] hover:text-[#8C5A32]"
+                              className="lg-btn inline-flex min-h-[34px] items-center gap-1 px-3.5 text-xs font-medium"
                             >
-                              <Star className="h-3 w-3 text-[#8C5A32]" aria-hidden="true" />
+                              <Star className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
                               <span>Wear ({entry.wearCount || 0})</span>
                             </button>
 
                             <button
                               type="button"
                               onClick={() => onToggleCompare(entry.fragrance)}
-                              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium ${
+                              className={`inline-flex min-h-[34px] items-center gap-1.5 px-3.5 text-xs font-medium ${
                                 isCompared(entry.fragrance.id)
-                                  ? 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5]'
-                                  : 'border-[rgba(28,26,23,0.18)] bg-[#FAF8F5] text-[#635D54] hover:border-[#8C5A32] hover:text-[#1C1A17]'
+                                  ? 'lg-btn-primary'
+                                  : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                               }`}
                             >
                               <Scale className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1129,7 +1138,7 @@ export function ShelfView({
                               type="button"
                               onClick={() => onRemove(entry.fragrance)}
                               aria-label={`Remove ${entry.fragrance.name} from shelf`}
-                              className="ml-auto inline-flex min-h-[34px] items-center gap-1 px-2 text-xs text-[#8E867B] hover:text-[#1C1A17]"
+                              className="ml-auto inline-flex min-h-[34px] items-center gap-1 px-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Remove</span>

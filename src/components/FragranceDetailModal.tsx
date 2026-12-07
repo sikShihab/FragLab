@@ -27,6 +27,7 @@ import type {
 } from '../types/fragrance';
 import { FragranceFingerprint } from './FragranceFingerprint';
 import { FragranceImageFrame } from './FragranceImageFrame';
+import { FragranceSpecimen3D } from './three/FragranceSpecimen3D';
 
 interface FragranceDetailModalProps {
   fragrance: Fragrance | null;
@@ -53,7 +54,7 @@ interface FragranceDetailModalProps {
 }
 
 type PyramidTier = 'top' | 'heart' | 'base' | null;
-type DetailTab = 'dossier' | 'fingerprint';
+type DetailTab = 'dossier' | '3d' | 'fingerprint';
 
 function buildTastingObservation(
   detail: Fragrance,
@@ -133,7 +134,7 @@ function TickMeter({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-1.5">
-      <span className="text-[11px] uppercase tracking-[0.12em] text-[#635D54]">
+      <span className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-secondary)]">
         {label}
       </span>
       <div className="flex items-center gap-3">
@@ -142,12 +143,12 @@ function TickMeter({
             <span
               key={idx}
               className={`h-3 w-[1.5px] ${
-                idx < filledTicks ? 'bg-[#8C5A32]' : 'bg-[rgba(28,26,23,0.16)]'
+                idx < filledTicks ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-hairline-strong)]'
               }`}
             />
           ))}
         </div>
-        <span className="min-w-[4.5rem] text-right font-mono-tabular text-[11px] text-[#1C1A17]">
+        <span className="min-w-[4.5rem] text-right font-mono-tabular text-[11px] text-[var(--text-primary)]">
           {valueText}
         </span>
       </div>
@@ -247,6 +248,7 @@ export function FragranceDetailModal({
         perfumer: '',
         country: '',
         gender: 'all',
+        category: 'all',
         accord: '',
         note: activeNote,
         notes: [],
@@ -355,6 +357,16 @@ export function FragranceDetailModal({
     color: getSwatchHex(accord),
   }));
 
+  const handleJumpToId = (targetId: string) => {
+    fetchFragranceDetail(targetId)
+      .then((res) => {
+        if (res.fragrance) {
+          onSelectSimilar(res.fragrance);
+        }
+      })
+      .catch(() => {});
+  };
+
   const tastingNote = buildTastingObservation(detail, topNotes, baseNotes);
   const safeExternalUrl = isSafeExternalUrl(detail.sourceUrl)
     ? detail.sourceUrl
@@ -395,39 +407,39 @@ export function FragranceDetailModal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.16 }}
-        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#1C1A17]/40 p-4 backdrop-blur-[2px] sm:p-6 lg:p-10"
+        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[var(--backdrop-scrim)] p-4 backdrop-blur-[6px] sm:p-6 lg:p-10"
         onClick={onClose}
       >
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 6 }}
-          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="relative my-auto w-full max-w-5xl overflow-hidden rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#FAF8F5] text-[#1C1A17]"
+          initial={{ opacity: 0, y: 12, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 6, scale: 0.985 }}
+          transition={{ duration: 0.22, ease: [0.25, 0.8, 0.25, 1] }}
+          className="lg-panel relative my-auto w-full max-w-5xl overflow-hidden rounded-2xl text-[var(--text-primary)]"
           onClick={(e) => e.stopPropagation()}
         >
           <button
             type="button"
             onClick={onClose}
             aria-label="Close fragrance monograph"
-            className="absolute right-4 top-4 z-20 inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-[rgba(28,26,23,0.14)] bg-[#F7F4EF] text-[#635D54] transition-colors hover:border-[#8C5A32] hover:text-[#1C1A17]"
+            className="lg-btn absolute right-4 top-4 z-20 inline-flex h-9 w-9 items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 md:divide-x md:divide-[rgba(28,26,23,0.12)]">
+          <div className="grid grid-cols-1 md:grid-cols-12 md:divide-x md:divide-[var(--border-hairline)]">
             {/* Left Monograph Column: Framed Bottle, Metadata Ledger & Actions */}
-            <div className="flex flex-col justify-between bg-[#F7F4EF]/65 p-6 sm:p-8 md:col-span-5">
+            <div className="flex flex-col justify-between bg-[var(--bg-surface)]/45 p-6 sm:p-8 md:col-span-5">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[#8C5A32]">
+                  <span className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[var(--accent-primary)]">
                     {atmosphere.label}
                   </span>
                   <button
                     type="button"
                     onClick={() => setInspectZoomed((z) => !z)}
                     aria-pressed={inspectZoomed}
-                    className="inline-flex items-center gap-1.5 rounded-[2px] border border-[rgba(28,26,23,0.14)] bg-[#FAF8F5] px-2.5 py-1 font-mono-tabular text-[11px] text-[#635D54] transition-colors hover:border-[#8C5A32] hover:text-[#1C1A17]"
+                    className="lg-btn inline-flex items-center gap-1.5 px-3 py-1 font-mono-tabular text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
                     {inspectZoomed ? (
                       <>
@@ -443,7 +455,7 @@ export function FragranceDetailModal({
                   </button>
                 </div>
 
-                <div className="mt-5 overflow-hidden rounded-[2px]">
+                <div className="mt-5 overflow-hidden rounded-2xl">
                   <div
                     className="transition-transform duration-300 ease-out motion-reduce:transform-none"
                     style={{ transform: `scale(${inspectZoomed ? 1.24 : 1})` }}
@@ -458,38 +470,38 @@ export function FragranceDetailModal({
                 </div>
 
                 {/* Archival Specs Ledger */}
-                <dl className="mt-6 divide-y divide-[rgba(28,26,23,0.1)] border-y border-[rgba(28,26,23,0.12)] text-xs">
+                <dl className="mt-6 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)] text-xs">
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-[#635D54]">House</dt>
-                    <dd className="text-right font-medium text-[#1C1A17]">
+                    <dt className="text-[var(--text-secondary)]">House</dt>
+                    <dd className="text-right font-medium text-[var(--text-primary)]">
                       {detail.brandName}
                       {detail.country ? ` · ${detail.country}` : ''}
                     </dd>
                   </div>
                   {releaseYear && (
                     <div className="flex items-center justify-between gap-4 py-2.5">
-                      <dt className="text-[#635D54]">Release Year</dt>
-                      <dd className="font-mono-tabular text-[#1C1A17]">{releaseYear}</dd>
+                      <dt className="text-[var(--text-secondary)]">Release Year</dt>
+                      <dd className="font-mono-tabular text-[var(--text-primary)]">{releaseYear}</dd>
                     </div>
                   )}
                   {perfumers.length > 0 && (
                     <div className="flex items-baseline justify-between gap-4 py-2.5">
-                      <dt className="shrink-0 text-[#635D54]">Perfumer</dt>
-                      <dd className="text-right text-[#1C1A17]">{perfumers.join(', ')}</dd>
+                      <dt className="shrink-0 text-[var(--text-secondary)]">Perfumer</dt>
+                      <dd className="text-right text-[var(--text-primary)]">{perfumers.join(', ')}</dd>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-[#635D54]">
+                    <dt className="text-[var(--text-secondary)]">
                       {concentrationLabel ? 'Concentration' : 'Audience'}
                     </dt>
-                    <dd className="capitalize text-[#1C1A17]">
+                    <dd className="capitalize text-[var(--text-primary)]">
                       {concentrationLabel || detail.gender || 'Unisex'}
                     </dd>
                   </div>
                 </dl>
 
                 {/* Minimal Vertical-Tick Structural Gauges */}
-                <div className="mt-4 divide-y divide-[rgba(28,26,23,0.08)]">
+                <div className="mt-4 divide-y divide-[var(--border-hairline)]">
                   <TickMeter
                     label="Notes Indexed"
                     valueText={noteCount > 0 ? `${noteCount} listed` : '—'}
@@ -509,15 +521,13 @@ export function FragranceDetailModal({
                   )}
                 </div>
 
-                {/* Monograph Primary & Secondary Actions */}
-                <div className="mt-6 flex flex-col gap-2">
+                {/* Monograph Primary & Secondary Liquid Glass Actions */}
+                <div className="mt-6 flex flex-col gap-2.5">
                   <button
                     type="button"
                     onClick={() => onToggleShelf(detail)}
-                    className={`inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[2px] border px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition-colors ${
-                      isOnShelf(detail.id)
-                        ? 'border-[#1C1A17] bg-[#1C1A17] text-[#FAF8F5]'
-                        : 'border-[#8C5A32] bg-[#8C5A32] text-[#FAF8F5] hover:bg-[#734826]'
+                    className={`inline-flex min-h-[42px] w-full items-center justify-center gap-2 px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] ${
+                      isOnShelf(detail.id) ? 'lg-btn border-[var(--accent-primary)] text-[var(--accent-primary)]' : 'lg-btn-primary'
                     }`}
                   >
                     {isOnShelf(detail.id) ? (
@@ -528,14 +538,14 @@ export function FragranceDetailModal({
                     <span>{isOnShelf(detail.id) ? 'On My Shelf' : 'Add to Shelf'}</span>
                   </button>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => onToggleWishlist(detail)}
-                      className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium transition-colors ${
+                      className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 px-3 text-xs font-medium ${
                         isWishlisted(detail.id)
-                          ? 'border-[#8C5A32] bg-[#EFECE4] text-[#8C5A32]'
-                          : 'border-[rgba(28,26,23,0.16)] bg-[#FAF8F5] text-[#1C1A17] hover:border-[#8C5A32]'
+                          ? 'lg-btn-primary'
+                          : 'lg-btn'
                       }`}
                     >
                       <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
@@ -545,10 +555,10 @@ export function FragranceDetailModal({
                     <button
                       type="button"
                       onClick={() => onToggleCompare(detail)}
-                      className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium transition-colors ${
+                      className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 px-3 text-xs font-medium ${
                         isCompared(detail.id)
-                          ? 'border-[#8C5A32] bg-[#EFECE4] text-[#8C5A32]'
-                          : 'border-[rgba(28,26,23,0.16)] bg-[#FAF8F5] text-[#1C1A17] hover:border-[#8C5A32]'
+                          ? 'lg-btn-primary'
+                          : 'lg-btn'
                       }`}
                     >
                       <Scale className="h-3.5 w-3.5" aria-hidden="true" />
@@ -560,12 +570,12 @@ export function FragranceDetailModal({
                     const currentShelf = shelfEntries.find((s) => s.fragrance.id === detail.id);
                     if (!currentShelf || !onUpdateShelfEntry) return null;
                     return (
-                      <div className="mt-2 space-y-2.5 rounded-[2px] border border-[rgba(28,26,23,0.12)] bg-[#FAF8F5] p-3 text-xs">
-                        <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#8C5A32]">
+                      <div className="lg-panel mt-2 space-y-2.5 rounded-2xl p-3.5 text-xs">
+                        <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[var(--accent-primary)]">
                           Shelf Ledger Entry
                         </p>
                         <div className="grid grid-cols-2 gap-2">
-                          <label className="text-[11px] text-[#635D54]">
+                          <label className="text-[11px] text-[var(--text-secondary)]">
                             Format
                             <select
                               value={currentShelf.format}
@@ -574,14 +584,14 @@ export function FragranceDetailModal({
                                   format: e.target.value as ShelfEntry['format'],
                                 })
                               }
-                              className="mt-1 h-8 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] px-2 text-xs text-[#1C1A17]"
+                              className="lg-input mt-1 h-8 w-full px-2 text-xs"
                             >
                               <option value="Full Bottle">Full Bottle</option>
                               <option value="Decant">Decant</option>
                               <option value="Sample">Sample</option>
                             </select>
                           </label>
-                          <label className="text-[11px] text-[#635D54]">
+                          <label className="text-[11px] text-[var(--text-secondary)]">
                             Batch Code
                             <input
                               type="text"
@@ -590,11 +600,11 @@ export function FragranceDetailModal({
                                 onUpdateShelfEntry(detail.id, { batchCode: e.target.value })
                               }
                               placeholder="e.g. A34 · 2024"
-                              className="mt-1 h-8 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] px-2 font-mono-tabular text-xs text-[#1C1A17]"
+                              className="lg-input mt-1 h-8 w-full px-2 font-mono-tabular text-xs"
                             />
                           </label>
                         </div>
-                        <label className="block text-[11px] text-[#635D54]">
+                        <label className="block text-[11px] text-[var(--text-secondary)]">
                           Wear Notes
                           <input
                             type="text"
@@ -606,7 +616,7 @@ export function FragranceDetailModal({
                               })
                             }
                             placeholder="Sprays, skin performance, season..."
-                            className="mt-1 h-8 w-full rounded-[2px] border border-[rgba(28,26,23,0.16)] bg-[#F7F4EF] px-2 text-xs text-[#1C1A17]"
+                            className="lg-input mt-1 h-8 w-full px-2 text-xs"
                           />
                         </label>
                       </div>
@@ -616,10 +626,10 @@ export function FragranceDetailModal({
               </div>
 
               {/* Provenance Footer */}
-              <div className="mt-6 space-y-1.5 border-t border-[rgba(28,26,23,0.12)] pt-4 text-[11px] text-[#8E867B]">
+              <div className="mt-6 space-y-1.5 border-t border-[var(--border-hairline)] pt-4 text-[11px] text-[var(--text-muted)]">
                 <div className="flex items-center justify-between gap-2">
                   <span>{detail.externalId > 0 ? 'Archive ID' : 'Archive Slug'}</span>
-                  <span className="truncate font-mono-tabular text-[#635D54]">
+                  <span className="truncate font-mono-tabular text-[var(--text-secondary)]">
                     {detail.externalId > 0 ? `#${detail.externalId}` : detail.slug}
                   </span>
                 </div>
@@ -631,7 +641,7 @@ export function FragranceDetailModal({
                     href={safeExternalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-medium text-[#8C5A32] hover:underline"
+                    className="inline-flex items-center gap-1.5 font-medium text-[var(--accent-primary)] hover:underline"
                   >
                     <span>Source record</span>
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -643,27 +653,27 @@ export function FragranceDetailModal({
             {/* Right Monograph Column: Olfactory Narrative, Pyramid & Accords */}
             <div className="p-6 sm:p-8 md:col-span-7">
               <div className="pr-10">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8C5A32]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
                   {detail.brandName}
                   {concentrationLabel ? ` · ${concentrationLabel}` : ''}
                 </p>
                 <h2
                   id="fragrance-detail-title"
-                  className="mt-1.5 font-display text-3xl font-semibold leading-tight text-[#1C1A17] sm:text-4xl [text-wrap:balance]"
+                  className="mt-1.5 font-display text-3xl font-semibold leading-tight text-[var(--text-primary)] sm:text-4xl [text-wrap:balance]"
                 >
                   {detail.name}
                 </h2>
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#635D54]">
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
                   {releaseYear && <span className="font-mono-tabular">{releaseYear}</span>}
                   {releaseYear && <span aria-hidden="true">·</span>}
                   <span className="capitalize">{detail.gender}</span>
                   {detail.ratingValue !== null && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono-tabular font-medium text-[#1C1A17]">
+                      <span className="font-mono-tabular font-medium text-[var(--text-primary)]">
                         {detail.ratingValue.toFixed(2)} / 5.00
                       </span>
-                      <span className="font-mono-tabular text-[#8E867B]">
+                      <span className="font-mono-tabular text-[var(--text-muted)]">
                         ({detail.ratingCount.toLocaleString()} reviews)
                       </span>
                     </>
@@ -671,61 +681,102 @@ export function FragranceDetailModal({
                 </div>
               </div>
 
-              {/* Monograph Tabs */}
-              <div className="mt-6 flex items-center gap-6 border-b border-[rgba(28,26,23,0.12)]">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('dossier')}
-                  className={`border-b-2 pb-2.5 text-xs font-semibold transition-colors ${
-                    activeTab === 'dossier'
-                      ? 'border-[#8C5A32] text-[#1C1A17]'
-                      : 'border-transparent text-[#8E867B] hover:text-[#1C1A17]'
-                  }`}
-                >
-                  Olfactory Narrative &amp; Pyramid
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('fingerprint')}
-                  className={`border-b-2 pb-2.5 text-xs font-semibold transition-colors ${
-                    activeTab === 'fingerprint'
-                      ? 'border-[#8C5A32] text-[#1C1A17]'
-                      : 'border-transparent text-[#8E867B] hover:text-[#1C1A17]'
-                  }`}
-                >
-                  Formulation Sheet &amp; Shelf Fit
-                </button>
+              {/* Monograph Segmented Tabs */}
+              <div className="mt-6 border-b border-[var(--border-hairline)] pb-4">
+                <div className="lg-pill-track inline-flex flex-wrap items-center gap-1 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('dossier')}
+                    className={`lg-pill px-4 py-1.5 text-xs font-semibold ${
+                      activeTab === 'dossier'
+                        ? 'lg-pill-active'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Pyramid &amp; Lineage
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('3d')}
+                    className={`lg-pill px-4 py-1.5 text-xs font-semibold ${
+                      activeTab === '3d'
+                        ? 'lg-pill-active'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    3D Specimen
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('fingerprint')}
+                    className={`lg-pill px-4 py-1.5 text-xs font-semibold ${
+                      activeTab === 'fingerprint'
+                        ? 'lg-pill-active'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Fingerprint
+                  </button>
+                </div>
               </div>
 
-              {activeTab === 'fingerprint' ? (
+              {activeTab === '3d' ? (
+                <div className="mt-5 space-y-4">
+                  <FragranceSpecimen3D
+                    fragrance={detail}
+                    highlightedTier={hoveredTier}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                      Inspect Pyramid Orbit
+                    </span>
+                    <div className="lg-pill-track inline-flex items-center gap-1 p-0.5 text-xs">
+                      {(['top', 'heart', 'base'] as const).map((tier) => (
+                        <button
+                          key={tier}
+                          type="button"
+                          onClick={() => setHoveredTier(hoveredTier === tier ? null : tier)}
+                          className={`lg-pill px-3 py-1 capitalize ${
+                            hoveredTier === tier
+                              ? 'lg-pill-active text-[var(--text-primary)]'
+                              : 'text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {tier}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : activeTab === 'fingerprint' ? (
                 <div className="mt-5 space-y-5">
                   <FragranceFingerprint
                     fragrance={detail}
                     scento={scentoPortrait}
-                    accentHex="#8C5A32"
+                    accentHex="#D15B1D"
                     tone="light"
                   />
 
                   {wardrobeContext && (
-                    <div className="border-b border-[rgba(28,26,23,0.12)] pb-5">
+                    <div className="border-b border-[var(--border-hairline)] pb-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#1C1A17]">
-                          <ShieldCheck className="h-4 w-4 text-[#8C5A32]" aria-hidden="true" />
+                        <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]">
+                          <ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
                           <span>Skin &amp; Shelf Fit</span>
                         </h3>
-                        <span className="font-mono-tabular text-[11px] text-[#8E867B]">
+                        <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
                           {wardrobeContext.confidenceLabel}
                         </span>
                       </div>
 
-                      <div className="mt-3 space-y-2 text-xs leading-relaxed text-[#635D54]">
+                      <div className="mt-3 space-y-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                         {wardrobeContext.hasCabinet ? (
                           <>
                             <p>
                               {wardrobeContext.sharedWithShelf.length > 0 ? (
                                 <>
                                   Shares{' '}
-                                  <span className="font-medium text-[#1C1A17]">
+                                  <span className="font-medium text-[var(--text-primary)]">
                                     {wardrobeContext.sharedWithShelf.join(', ')}
                                   </span>{' '}
                                   with bottles already on your shelf
@@ -740,9 +791,9 @@ export function FragranceDetailModal({
                               )}
                             </p>
                             {wardrobeContext.sharedAccords.length > 0 && (
-                              <p className="text-[#8E867B]">
+                              <p className="text-[var(--text-muted)]">
                                 Familiar accord footing:{' '}
-                                <span className="capitalize text-[#8C5A32]">
+                                <span className="capitalize text-[var(--accent-primary)]">
                                   {wardrobeContext.sharedAccords.join(' · ')}
                                 </span>
                               </p>
@@ -759,34 +810,88 @@ export function FragranceDetailModal({
                 </div>
               ) : (
                 <>
+                  {/* OG <-> Dupe Lineage Mapping */}
+                  {(detail.classification?.inspiredBy ||
+                    (detail.classification?.dupes && detail.classification.dupes.length > 0) ||
+                    detail.classification?.tier) && (
+                    <div className="mt-5 rounded-2xl bg-[var(--bg-surface)]/70 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[var(--accent-primary)]">
+                          Lineage &amp; House Tier
+                        </span>
+                        <span className="font-mono-tabular text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                          {detail.classification?.tier === 'dupe'
+                            ? 'Inspired House'
+                            : detail.classification?.tier}
+                        </span>
+                      </div>
+
+                      {detail.classification?.inspiredBy && (
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs text-[var(--text-secondary)]">
+                            Inspired by OG:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleJumpToId(detail.classification!.inspiredBy!.id)}
+                            className="lg-btn px-3.5 py-1 text-xs font-semibold text-[var(--accent-primary)]"
+                          >
+                            {detail.classification.inspiredBy.brandName} ·{' '}
+                            {detail.classification.inspiredBy.name} →
+                          </button>
+                        </div>
+                      )}
+
+                      {detail.classification?.dupes && detail.classification.dupes.length > 0 && (
+                        <div className="mt-2.5">
+                          <p className="text-xs text-[var(--text-secondary)]">
+                            Tracked Dupes ({detail.classification.dupes.length}):
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {detail.classification.dupes.map((dupe) => (
+                              <button
+                                key={dupe.id}
+                                type="button"
+                                onClick={() => handleJumpToId(dupe.id)}
+                                className="lg-pill lg-pill-idle px-3 py-1 text-xs font-medium text-[var(--text-primary)]"
+                              >
+                                {dupe.brandName} · {dupe.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Olfactory Narrative */}
                   {(tastingNote || detail.description) && (
-                    <div className="mt-5 space-y-2.5 text-sm leading-relaxed text-[#635D54]">
-                      {tastingNote && <p className="text-[#1C1A17]">{tastingNote}</p>}
+                    <div className="mt-5 space-y-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                      {tastingNote && <p className="text-[var(--text-primary)]">{tastingNote}</p>}
                       {detail.description && <p>{detail.description}</p>}
                     </div>
                   )}
 
                   {loadingScento && !scentoPortrait && (
-                    <div className="mt-5 border-t border-[rgba(28,26,23,0.1)] pt-4">
-                      <div className="h-3 w-36 animate-pulse bg-[#EFECE4]" />
-                      <div className="mt-2 h-10 w-full animate-pulse bg-[#EFECE4]" />
+                    <div className="mt-5 border-t border-[var(--border-hairline)] pt-4">
+                      <div className="h-3 w-36 animate-pulse rounded bg-[var(--bg-surface)]" />
+                      <div className="mt-2 h-10 w-full animate-pulse rounded bg-[var(--bg-surface)]" />
                     </div>
                   )}
 
                   {scentoPortrait && (
-                    <div className="mt-5 border-t border-[rgba(28,26,23,0.1)] pt-5">
+                    <div className="mt-5 border-t border-[var(--border-hairline)] pt-5">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[#8E867B]">
+                        <h3 className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
                           Editorial Study
                         </h3>
                         {scentoPortrait.cite && (
-                          <span className="text-[11px] text-[#8E867B]">{scentoPortrait.cite}</span>
+                          <span className="text-[11px] text-[var(--text-muted)]">{scentoPortrait.cite}</span>
                         )}
                       </div>
 
                       {scentoPortrait.lede && (
-                        <p className="mt-2 font-display text-lg leading-snug text-[#1C1A17]">
+                        <p className="mt-2 font-display text-lg leading-snug text-[var(--text-primary)]">
                           {scentoPortrait.lede}
                         </p>
                       )}
@@ -794,8 +899,8 @@ export function FragranceDetailModal({
                       <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 text-xs sm:grid-cols-2">
                         {(scentoPortrait.detail.family || scentoPortrait.detail.subfamily) && (
                           <div>
-                            <dt className="text-[#8E867B]">Family</dt>
-                            <dd className="mt-0.5 text-[#1C1A17]">
+                            <dt className="text-[var(--text-muted)]">Family</dt>
+                            <dd className="mt-0.5 text-[var(--text-primary)]">
                               {[scentoPortrait.detail.family, scentoPortrait.detail.subfamily]
                                 .filter(Boolean)
                                 .join(' · ')}
@@ -805,8 +910,8 @@ export function FragranceDetailModal({
 
                         {scentoPortrait.detail.character_words.length > 0 && (
                           <div>
-                            <dt className="text-[#8E867B]">Texture</dt>
-                            <dd className="mt-0.5 capitalize text-[#1C1A17]">
+                            <dt className="text-[var(--text-muted)]">Texture</dt>
+                            <dd className="mt-0.5 capitalize text-[var(--text-primary)]">
                               {scentoPortrait.detail.character_words.join(' · ')}
                             </dd>
                           </div>
@@ -816,8 +921,8 @@ export function FragranceDetailModal({
                           (scentoPortrait.detail.wears.seasons.length > 0 ||
                             scentoPortrait.detail.wears.hours.length > 0) && (
                             <div>
-                              <dt className="text-[#8E867B]">Season &amp; Hour</dt>
-                              <dd className="mt-0.5 capitalize text-[#1C1A17]">
+                              <dt className="text-[var(--text-muted)]">Season &amp; Hour</dt>
+                              <dd className="mt-0.5 capitalize text-[var(--text-primary)]">
                                 {[
                                   ...scentoPortrait.detail.wears.seasons,
                                   ...scentoPortrait.detail.wears.hours,
@@ -828,8 +933,8 @@ export function FragranceDetailModal({
 
                         {scentoPortrait.detail.signature_materials.length > 0 && (
                           <div>
-                            <dt className="text-[#8E867B]">Signature Materials</dt>
-                            <dd className="mt-0.5 text-[#1C1A17]">
+                            <dt className="text-[var(--text-muted)]">Signature Materials</dt>
+                            <dd className="mt-0.5 text-[var(--text-primary)]">
                               {scentoPortrait.detail.signature_materials.join(' · ')}
                             </dd>
                           </div>
@@ -843,7 +948,7 @@ export function FragranceDetailModal({
                               href={safeScentoPageUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 font-medium text-[#8C5A32] hover:underline"
+                              className="inline-flex items-center gap-1 font-medium text-[var(--accent-primary)] hover:underline"
                             >
                               <span>{scentoPortrait.scento_page.label}</span>
                               <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -855,7 +960,7 @@ export function FragranceDetailModal({
                               href={link.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[#635D54] hover:text-[#1C1A17] hover:underline"
+                              className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
                             >
                               <span>{link.label}</span>
                               <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -867,18 +972,18 @@ export function FragranceDetailModal({
                   )}
 
                   {/* 3-Row Hairline Note Pyramid */}
-                  <div className="mt-6 border-t border-[rgba(28,26,23,0.1)] pt-5">
+                  <div className="mt-6 border-t border-[var(--border-hairline)] pt-5">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h3 className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[#8E867B]">
+                      <h3 className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
                         Note Pyramid
                       </h3>
-                      <span className="text-[11px] text-[#8E867B]">
+                      <span className="text-[11px] text-[var(--text-muted)]">
                         Click any ingredient to cross-reference
                       </span>
                     </div>
 
                     {hasPyramid ? (
-                      <div className="mt-3 divide-y divide-[rgba(28,26,23,0.1)] border-y border-[rgba(28,26,23,0.1)]">
+                      <div className="mt-3 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
                         {pyramidLayers.map((layer) => {
                           if (layer.notes.length === 0) return null;
                           const isHighlighted = hoveredTier === layer.key;
@@ -893,10 +998,10 @@ export function FragranceDetailModal({
                               }`}
                             >
                               <div className="sm:col-span-4">
-                                <p className="font-display text-lg font-semibold text-[#1C1A17]">
+                                <p className="font-display text-lg font-semibold text-[var(--text-primary)]">
                                   {layer.title}
                                 </p>
-                                <p className="text-[11px] text-[#8E867B]">{layer.subtitle}</p>
+                                <p className="text-[11px] text-[var(--text-muted)]">{layer.subtitle}</p>
                               </div>
 
                               <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs sm:col-span-8">
@@ -910,8 +1015,8 @@ export function FragranceDetailModal({
                                       onClick={() => setActiveNote(selected ? null : note)}
                                       className={`border-b pb-0.5 transition-colors ${
                                         selected
-                                          ? 'border-[#8C5A32] font-semibold text-[#8C5A32]'
-                                          : 'border-[rgba(28,26,23,0.18)] text-[#1C1A17] hover:border-[#8C5A32] hover:text-[#8C5A32]'
+                                          ? 'border-[var(--accent-primary)] font-semibold text-[var(--accent-primary)]'
+                                          : 'border-[var(--border-hairline-strong)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]'
                                       }`}
                                     >
                                       {note}
@@ -934,8 +1039,8 @@ export function FragranceDetailModal({
                               onClick={() => setActiveNote(selected ? null : note)}
                               className={`border-b pb-0.5 transition-colors ${
                                 selected
-                                  ? 'border-[#8C5A32] font-semibold text-[#8C5A32]'
-                                  : 'border-[rgba(28,26,23,0.18)] text-[#1C1A17] hover:border-[#8C5A32]'
+                                  ? 'border-[var(--accent-primary)] font-semibold text-[var(--accent-primary)]'
+                                  : 'border-[var(--border-hairline-strong)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
                               }`}
                             >
                               {note}
@@ -944,23 +1049,23 @@ export function FragranceDetailModal({
                         })}
                       </div>
                     ) : (
-                      <p className="mt-2 text-xs text-[#8E867B]">
+                      <p className="mt-2 text-xs text-[var(--text-muted)]">
                         Individual note pyramid not supplied in the source archive.
                       </p>
                     )}
 
-                    {/* Inline Note Cross-Reference */}
+                    {/* Inline Liquid Glass Note Cross-Reference */}
                     {activeNote && (
-                      <div className="mt-4 rounded-[2px] border border-[rgba(28,26,23,0.14)] bg-[#EFECE4] p-4 text-[#1C1A17]">
+                      <div className="lg-panel mt-4 rounded-2xl p-4 text-[var(--text-primary)]">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="flex items-center gap-1.5 font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[#8C5A32]">
+                          <p className="flex items-center gap-1.5 font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--accent-primary)]">
                             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Cross-Reference · {activeNote}</span>
                           </p>
                           <button
                             type="button"
                             onClick={() => setActiveNote(null)}
-                            className="text-xs text-[#635D54] hover:text-[#1C1A17]"
+                            className="lg-btn px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
                           >
                             Close
                           </button>
@@ -969,11 +1074,11 @@ export function FragranceDetailModal({
                         {loadingNoteMatches ? (
                           <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                             {[1, 2, 3, 4].map((n) => (
-                              <div key={n} className="h-14 animate-pulse bg-[#FAF8F5]" />
+                              <div key={n} className="h-14 animate-pulse rounded-xl bg-[var(--bg-surface)]" />
                             ))}
                           </div>
                         ) : noteMatches.length === 0 ? (
-                          <p className="mt-2 text-xs text-[#635D54]">
+                          <p className="mt-2 text-xs text-[var(--text-secondary)]">
                             No additional photographed entries surfaced for this note.
                           </p>
                         ) : (
@@ -983,7 +1088,7 @@ export function FragranceDetailModal({
                                 key={m.id}
                                 type="button"
                                 onClick={() => onSelectSimilar(m)}
-                                className="flex items-center gap-2.5 border-b border-[rgba(28,26,23,0.1)] pb-2 text-left hover:border-[#8C5A32]"
+                                className="flex items-center gap-2.5 border-b border-[var(--border-hairline)] pb-2 text-left hover:border-[var(--accent-primary)]"
                               >
                                 <div className="w-10 shrink-0">
                                   <FragranceImageFrame
@@ -994,10 +1099,10 @@ export function FragranceDetailModal({
                                   />
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="truncate text-[10px] uppercase tracking-wider text-[#635D54]">
+                                  <p className="truncate text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
                                     {m.brandName}
                                   </p>
-                                  <p className="truncate font-display text-base font-semibold text-[#1C1A17]">
+                                  <p className="truncate font-display text-base font-semibold text-[var(--text-primary)]">
                                     {m.name}
                                   </p>
                                 </div>
@@ -1011,12 +1116,12 @@ export function FragranceDetailModal({
 
                   {/* Accord Breakdown */}
                   {accordLines.length > 0 && (
-                    <div className="mt-6 border-t border-[rgba(28,26,23,0.1)] pt-5">
+                    <div className="mt-6 border-t border-[var(--border-hairline)] pt-5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[#8E867B]">
+                        <h3 className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
                           Accord Breakdown
                         </h3>
-                        <span className="font-mono-tabular text-[11px] text-[#8E867B]">
+                        <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
                           Dominance order
                         </span>
                       </div>
@@ -1026,10 +1131,10 @@ export function FragranceDetailModal({
                             key={row.label}
                             className="grid grid-cols-12 items-center gap-3 text-xs"
                           >
-                            <span className="col-span-4 truncate font-medium text-[#1C1A17]">
+                            <span className="col-span-4 truncate font-medium text-[var(--text-primary)]">
                               {row.label}
                             </span>
-                            <div className="col-span-7 h-[3px] w-full bg-[rgba(28,26,23,0.1)]">
+                            <div className="col-span-7 h-[3px] w-full bg-[var(--border-hairline)]">
                               <div
                                 className="h-full"
                                 style={{
@@ -1038,7 +1143,7 @@ export function FragranceDetailModal({
                                 }}
                               />
                             </div>
-                            <span className="col-span-1 text-right font-mono-tabular text-[11px] text-[#635D54]">
+                            <span className="col-span-1 text-right font-mono-tabular text-[11px] text-[var(--text-secondary)]">
                               {row.pct}
                             </span>
                           </li>
@@ -1051,14 +1156,14 @@ export function FragranceDetailModal({
 
               {/* Related Accord Profiles */}
               {(loadingDetail || similar.length > 0) && (
-                <div className="mt-8 border-t border-[rgba(28,26,23,0.12)] pt-6">
-                  <h3 className="font-display text-xl font-semibold text-[#1C1A17]">
+                <div className="mt-8 border-t border-[var(--border-hairline)] pt-6">
+                  <h3 className="font-display text-xl font-semibold text-[var(--text-primary)]">
                     Related Formulations
                   </h3>
                   {loadingDetail && similar.length === 0 ? (
                     <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                       {[1, 2, 3, 4].map((n) => (
-                        <div key={n} className="h-20 animate-pulse bg-[#EFECE4]" />
+                        <div key={n} className="h-20 animate-pulse rounded-xl bg-[var(--bg-surface)]" />
                       ))}
                     </div>
                   ) : (
@@ -1068,7 +1173,7 @@ export function FragranceDetailModal({
                           key={item.id}
                           type="button"
                           onClick={() => onSelectSimilar(item)}
-                          className="flex items-center gap-3 border-b border-[rgba(28,26,23,0.1)] pb-2.5 text-left transition-colors hover:border-[#8C5A32]"
+                          className="flex items-center gap-3 border-b border-[var(--border-hairline)] pb-2.5 text-left transition-colors hover:border-[var(--accent-primary)]"
                         >
                           <div className="w-12 shrink-0">
                             <FragranceImageFrame
@@ -1079,10 +1184,10 @@ export function FragranceDetailModal({
                             />
                           </div>
                           <div className="min-w-0">
-                            <p className="truncate text-[11px] uppercase tracking-wider text-[#635D54]">
+                            <p className="truncate text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
                               {item.brandName}
                             </p>
-                            <p className="truncate font-display text-base font-semibold text-[#1C1A17]">
+                            <p className="truncate font-display text-base font-semibold text-[var(--text-primary)]">
                               {item.name}
                             </p>
                           </div>

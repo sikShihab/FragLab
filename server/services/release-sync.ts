@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { GoogleGenAI } from '@google/genai';
 import { invalidateCatalogCaches } from '../db.js';
+import { invalidateIntelCaches } from './fragrance-intel.js';
 import type { ScentoPortrait } from '../types.js';
 
 const SQLITE_DB_PATH = path.resolve(process.cwd(), 'data', 'fragrancelab.db');
@@ -169,7 +170,9 @@ const KNOWN_ACCORD_MAP: Array<[string, string[]]> = [
 
 let activeSyncPromise: Promise<SyncRunResult> | null = null;
 let lastResult: SyncRunResult | null = null;
+let lastAutoRefreshAttemptAt = 0;
 let autoSyncTimer: ReturnType<typeof setInterval> | null = null;
+const BROWSER_REFRESH_COOLDOWN_MS = 90 * 1000;
 
 function normalizeKey(value: string): string {
   return String(value || '')
@@ -1378,6 +1381,7 @@ async function executeReleaseSync(options?: {
     db.exec('COMMIT');
 
     invalidateCatalogCaches();
+    invalidateIntelCaches();
 
     const result: SyncRunResult = {
       startedAt,
@@ -1403,6 +1407,29 @@ async function executeReleaseSync(options?: {
   } finally {
     db.close();
   }
+}
+
+export async function runAutoBrowserRefreshSync(): Promise<{
+  skipped: boolean;
+  reason?: string;
+  result: SyncRunResult | null;
+}> {
+  if (!fs.existsSync(SQLITE_DB_PATH)) {
+    return { skipped: true, reason: 'sqlite_unconfigured', result: null };
+  }
+  if (activeSyncPromise) {
+    const result = await activeSyncPromise;
+    return { skipped: false, result };
+  }
+  const now = Date.now();
+  if (now - lastAutoRefreshAttemptAt < BROWSER_REFRESH_COOLDOWN_MS && lastResult) {
+    return { skipped: true, reason: 'cooldown', result: lastResult };
+  }
+  lastAutoRefreshAttemptAt = now;
+  const status = getSyncStatus();
+  const includeSnapshotSeed = status.recent2025PlusCount < 25;
+  const result = await runReleaseSync({ mode: 'auto', includeSnapshotSeed });
+  return { skipped: false, result };
 }
 
 export function startAutoReleaseScheduler(): void {

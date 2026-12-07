@@ -1,5 +1,9 @@
 import { Router } from 'express';
-import { getSyncStatus, runReleaseSync } from '../services/release-sync.js';
+import {
+  getSyncStatus,
+  runAutoBrowserRefreshSync,
+  runReleaseSync,
+} from '../services/release-sync.js';
 
 export const syncRouter = Router();
 
@@ -9,6 +13,21 @@ syncRouter.get('/sync/status', (_req, res) => {
   } catch (err) {
     res.status(500).json({
       error: 'Unable to check release sync status.',
+      detail: err instanceof Error ? err.message : 'Unknown error',
+    });
+  }
+});
+
+syncRouter.post('/sync/auto-refresh', async (_req, res) => {
+  try {
+    const outcome = await runAutoBrowserRefreshSync();
+    res.json({
+      ...outcome,
+      status: getSyncStatus(),
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: 'Automatic release check failed.',
       detail: err instanceof Error ? err.message : 'Unknown error',
     });
   }
