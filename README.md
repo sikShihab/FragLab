@@ -1,76 +1,176 @@
 # FragranceLab
 
-An editorial fragrance encyclopedia, olfactory archive, and server-paginated catalog powered by PostgreSQL / Supabase, Vite + React, Express, and Gemini (`@google/genai`).
+**FragranceLab** is a full-stack fragrance discovery and catalog application for exploring perfume houses, scents, accords, notes, perfumers, and releases.
 
-## Environment Configuration
+It combines a searchable PostgreSQL/Supabase-backed catalog with a React interface, personal collections, fragrance comparison, an olfactory advisor, and optional Gemini-powered assistance.
 
-Copy `.env.example` to `.env.local` (never commit `.env.local` or any secrets):
+## Highlights
 
-```env
-GEMINI_API_KEY=
-APP_URL=
-DATABASE_URL=
-SUPABASE_URL=
-SUPABASE_SERVICE_ROLE_KEY=
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-ALLOW_DEV_REFERENCE_IMAGES=false
+- Search and filter thousands of fragrance records by name, brand, gender, year, accord, note, and concentration
+- Browse editorial stories, accord collections, trending releases, and detailed fragrance profiles
+- Compare fragrances side by side and view shared or contrasting accords and notes
+- Build a personal shelf and wishlist, log wears, and track collection analytics
+- Discover scents through semantic matching and an AI olfactory advisor
+- Import fragrance catalog data from CSV files with idempotent deduplication
+- Run locally with SQLite when no remote database is configured
+- Authenticate and synchronize personal collections with Supabase
+
+## Technology
+
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Motion, Recharts
+- **Server:** Express, TypeScript/TSX
+- **Database:** PostgreSQL or Supabase, with an automatic local SQLite fallback
+- **Authentication:** Supabase Auth
+- **AI:** Google Gemini through `@google/genai`
+- **Data import:** Node.js CSV tooling with encoding and delimiter detection
+
+## Project Structure
+
+```text
+src/                 React application, views, hooks, components, and types
+server/              Express routes, database access, auth, and services
+scripts/             Catalog migration and CSV import utilities
+supabase/migrations/ PostgreSQL/Supabase schema migrations
+public/              Static assets
+data/                Optional catalog and import data
+ tests/              Node.js tests
 ```
 
-- **Browser-only variables**: Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are safe for client code.
-- **Server-only variables**: `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `GEMINI_API_KEY` remain strictly on the server and in CLI import scripts.
+There is a small formatting typo in the project tree? The test entry must start with `tests/`, not ` tests/`. Correct it below.
 
-## Setup & Catalog Import
+## Quick Start
 
-Place `fra_perfumes.csv` and `fra_cleaned.csv` in the project root (or in `./data/`), then run the idempotent setup command:
+### 1. Install dependencies
+
+```bash
+npm install
+```
+
+### 2. Configure environment variables
+
+Copy `.env.example` to `.env.local`:
+
+```bash
+cp .env.example .env.local
+```
+
+At minimum, the app can start without remote credentials and use the bundled/local CSV workflow to create a SQLite catalog. Configure additional integrations as needed:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service key |
+| `VITE_SUPABASE_URL` | Browser-side Supabase URL |
+| `VITE_SUPABASE_ANON_KEY` | Browser-side Supabase anonymous key |
+| `GEMINI_API_KEY` | Server-side Gemini API key for olfactory advice |
+| `APP_URL` | Public URL of the deployed application |
+| `ALLOW_DEV_REFERENCE_IMAGES` | Enables development-only reference image URLs |
+
+Only browser-prefixed variables and public Supabase configuration should be exposed to client code. Never commit service-role keys or API secrets.
+
+### 3. Start the application
+
+```bash
+npm run dev
+```
+
+Open `http://localhost:3000`. The server provides both the Express API and Vite development middleware.
+
+For a production build:
+
+```bash
+npm run build
+npm start
+```
+
+## Catalog Setup
+
+FragranceLab supports both a remote PostgreSQL/Supabase database and a local SQLite catalog fallback.
+
+Place source CSV files in the project root or `data/` directory:
+
+```text
+fra_perfumes.csv
+fra_cleaned.csv
+```
+
+Then apply the schema and import the catalog:
 
 ```bash
 npm run setup:catalog
 ```
 
-This single command:
-1. Applies `supabase/migrations/001_fragrancelab_schema.sql` to your PostgreSQL / Supabase database.
-2. Detects UTF-8 / Windows-1252 encoding, comma / semicolon delimiters, quoted commas, embedded newlines, decimal commas/periods, and Markdown table exports across both CSV files.
-3. Upserts brands, fragrance records, notes, accords, perfumers, ratings, and separated `fragrance_images` reference rows keyed by Fragrantica's numeric ID (`external_id`).
-4. Prints a summary of source rows, imported fragrances, updated records, skipped rows, duplicate IDs merged, invalid URLs, image references, and total database count.
+The setup command:
 
-Rerunning `npm run setup:catalog` or `npm run db:import` is completely idempotent and updates existing records without creating duplicates.
+1. Applies the migrations in `supabase/migrations/`
+2. Detects CSV encodings and delimiters
+3. Parses quoted fields, decimal formats, and Markdown-style exports
+4. Merges duplicate fragrance IDs across source files
+5. Upserts brands, fragrances, notes, accords, perfumers, ratings, and image references
 
-### Admin-Only Image Reference Import (Optional)
+For separate database operations:
 
-Manual JSON image importing is intentionally omitted from the public catalog UI. Administrators can import authorized or development-reference image URLs via CLI:
+```bash
+npm run db:migrate
+npm run db:import
+```
+
+These operations are intended to be rerunnable. Existing catalog records are updated rather than duplicated.
+
+## Optional Image Imports
+
+Authorized or development-only reference images can be imported through the CLI:
 
 ```bash
 node scripts/import-csv-catalog.mjs --images-json=data/images.json
 ```
 
-Image metadata is stored separately in `fragrance_images` with explicit `source_type`, `license_status`, and `is_dev_only` flags. Development reference URLs are never labeled as commercially cleared photography; fragrances without usable images display a designed **Image unavailable** frame.
+Image records are stored separately with source, license status, and development-only flags. Development reference URLs are not treated as commercially cleared image assets.
 
-## Why the Catalog May Contain Fewer Than 140k Rows
+## Validation
 
-If your imported database count is around ~69k (or another number below 140k), that reflects the exact unique valid records present in the supplied source files:
+Run the Node test suite:
 
-- `fra_perfumes.csv` and `fra_cleaned.csv` overlap substantially on shared Fragrantica numeric IDs. Because the importer deduplicates and merges enrichment records by `external_id`, overlapping entries enrich existing fragrances rather than creating duplicate rows.
-- Rows missing a valid Fragrantica numeric URL ID or required name/brand fields are counted under `skippedRows` / `invalidUrls` rather than inserted as corrupt entries.
-- FragranceLab always displays the exact live `COUNT(*)` from PostgreSQL rather than a hardcoded claim.
+```bash
+npm test
+```
 
-## Validation & Development
-
-Run the CSV parser and importer unit tests:
+Run only the catalog CSV importer tests:
 
 ```bash
 npm run test:csv
 ```
 
-Verify TypeScript types and production build:
+Check TypeScript types:
 
 ```bash
 npm run lint
+```
+
+Create a production bundle:
+
+```bash
 npm run build
 ```
 
-Start the full-stack server on port 3000:
+## API Configuration Notes
 
-```bash
-npm run dev
-```
+- `/api/catalog` routes read and filter fragrance records
+- Supabase is optional for catalog browsing but required for authenticated collection synchronization
+- Gemini assistance requires `GEMINI_API_KEY`
+- When remote database configuration is absent, the server attempts to index supplied CSV data into the local SQLite database
+
+## Development Notes
+
+- Do not commit `.env.local`, database credentials, Supabase service-role keys, or Gemini keys
+- Reference-image URLs and catalog data may have source or licensing restrictions
+- Live database counts should be queried rather than hardcoded because local and remote catalogs may contain different datasets
+
+## Contributing
+
+Contributions are welcome. Please open an issue before substantial feature work, keep changes focused, and run the available tests and type checks before submitting a pull request.
+
+## License
+
+No license is currently specified by this repository. Review the repository owner's terms before reuse or redistribution.

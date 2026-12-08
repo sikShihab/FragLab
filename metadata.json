@@ -1,6 +1,6 @@
 {
   "name": "FragranceLab",
-  "description": "Editorial fragrance encyclopedia and olfactory archive with server-side PostgreSQL catalog search, CSV ingestion, shelf, wishlist, comparison matrix, and AI olfactory advisor.",
+  "description": "A full-stack fragrance discovery and catalog app for exploring perfumes, accords, notes, brands, comparisons, personal collections, and wear history.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
