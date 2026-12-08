@@ -15,6 +15,7 @@
     "db:import:scento": "node scripts/import-scento-catalog.mjs",
     "db:sync": "tsx scripts/sync-releases.mjs",
     "setup:catalog": "node scripts/setup-catalog.mjs",
+    "test": "node --test tests/*.test.mjs",
     "test:csv": "node --test tests/csv-importer.test.mjs"
   },
   "dependencies": {
