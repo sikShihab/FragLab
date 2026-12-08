@@ -6,10 +6,12 @@ import type {
   CatalogStatus,
   DiscoverSectionsResponse,
   Fragrance,
+  LivePerfumeFeedResponse,
   ReleaseSyncResult,
   ReleaseSyncStatus,
   ScentoPortrait,
   ScentoSearchResponse,
+  SemanticSearchResponse,
 } from '../types/fragrance';
 
 export async function fetchCatalogStatus(signal?: AbortSignal): Promise<CatalogStatus> {
@@ -34,6 +36,56 @@ export async function fetchDiscoverSections(signal?: AbortSignal): Promise<Disco
     throw new Error('Unable to load curated sections.');
   }
   return res.json();
+}
+
+export async function fetchLivePerfumes(
+  options?: { query?: string; refresh?: boolean },
+  signal?: AbortSignal
+): Promise<LivePerfumeFeedResponse> {
+  const params = new URLSearchParams();
+  if (options?.query && options.query.trim()) {
+    params.set('q', options.query.trim());
+  }
+  if (options?.refresh) {
+    params.set('refresh', '1');
+  }
+  const qs = params.toString();
+  const res = await fetch(`/api/live/perfumes${qs ? `?${qs}` : ''}`, { signal });
+  if (!res.ok) {
+    throw new Error('Unable to load live fragrance intelligence.');
+  }
+  return res.json();
+}
+
+export async function runSemanticSearch(
+  payload: {
+    query?: string;
+    mediaData?: string;
+    mediaMimeType?: string;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<SemanticSearchResponse> {
+  const res = await fetch('/api/semantic-search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  const data = (await res.json().catch(() => null)) as SemanticSearchResponse | null;
+  if (!res.ok && !data) {
+    throw new Error('Semantic search request failed.');
+  }
+  return (
+    data || {
+      status: 'error',
+      configured: false,
+      query: payload.query || null,
+      mediaIncluded: Boolean(payload.mediaData),
+      message: 'Semantic search failed.',
+      matches: [],
+    }
+  );
 }
 
 export async function fetchCatalogPage(

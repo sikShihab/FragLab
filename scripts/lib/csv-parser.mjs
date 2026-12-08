@@ -445,13 +445,19 @@ function cleanCombinedName(rawName, brandName, rawGenderText) {
   return cleaned;
 }
 
-function getField(row, candidates) {
+function buildLowerRowMap(row) {
   const map = new Map();
-  for (const [k, v] of Object.entries(row)) {
-    map.set(k.trim().toLowerCase(), v);
+  for (const k in row) {
+    if (Object.prototype.hasOwnProperty.call(row, k)) {
+      map.set(k.trim().toLowerCase(), row[k]);
+    }
   }
-  for (const key of candidates) {
-    const val = map.get(key.toLowerCase());
+  return map;
+}
+
+function getField(lowerMap, candidates) {
+  for (let i = 0; i < candidates.length; i += 1) {
+    const val = lowerMap.get(candidates[i]);
     if (val !== undefined && val !== '') return val;
   }
   return '';
@@ -479,25 +485,26 @@ export function buildFragranticaBottleImageUrl(externalId) {
  * Normalizes a raw row from either fra_perfumes.csv or fra_cleaned.csv into canonical FragranceLab shape.
  */
 export function normalizeCatalogRow(row, datasetName = 'fra_perfumes') {
-  const sourceUrl = getField(row, ['url', 'perfume_url', 'link', 'fragrantica_url']);
+  const lowerRow = buildLowerRowMap(row);
+  const sourceUrl = getField(lowerRow, ['url', 'perfume_url', 'link', 'fragrantica_url']);
   const externalId = extractFragranticaId(sourceUrl);
   if (!externalId) {
     return { error: 'invalid_url', sourceUrl };
   }
 
-  const description = cleanDisplayToken(getField(row, ['description', 'summary', 'notes_text'])) || null;
+  const description = cleanDisplayToken(getField(lowerRow, ['description', 'summary', 'notes_text'])) || null;
   const descMeta = parseDescriptionMetadata(description);
   const urlMeta = extractUrlParts(sourceUrl);
 
-  const rawGender = getField(row, ['gender', 'for', 'target']);
+  const rawGender = getField(lowerRow, ['gender', 'for', 'target']);
   const gender = normalizeGender(rawGender);
 
-  const rawBrand = getField(row, ['brand', 'designer', 'house']);
+  const rawBrand = getField(lowerRow, ['brand', 'designer', 'house']);
   const brandName = cleanDisplayToken(
     rawBrand ? rawBrand.replace(/-/g, ' ') : descMeta.brandFromDesc || urlMeta.brandFromUrl
   );
 
-  const rawPerfume = getField(row, ['perfume', 'name', 'title', 'fragrance']);
+  const rawPerfume = getField(lowerRow, ['perfume', 'name', 'title', 'fragrance']);
   let name = '';
   if (rawBrand && rawPerfume) {
     name = cleanDisplayToken(rawPerfume.replace(/-/g, ' '));
@@ -511,36 +518,36 @@ export function normalizeCatalogRow(row, datasetName = 'fra_perfumes') {
     return { error: 'missing_required_fields', externalId, sourceUrl };
   }
 
-  const country = cleanDisplayToken(getField(row, ['country', 'origin'])) || null;
+  const country = cleanDisplayToken(getField(lowerRow, ['country', 'origin'])) || null;
   const releaseYear =
-    parseYear(getField(row, ['year', 'release year', 'release_year', 'launched'])) ??
+    parseYear(getField(lowerRow, ['year', 'release year', 'release_year', 'launched'])) ??
     descMeta.yearFromDesc;
   const ratingValue = parseDecimalRating(
-    getField(row, ['rating value', 'rating_value', 'rating', 'score'])
+    getField(lowerRow, ['rating value', 'rating_value', 'rating', 'score'])
   );
   const ratingCount = parseIntegerCount(
-    getField(row, ['rating count', 'rating_count', 'votes', 'reviews'])
+    getField(lowerRow, ['rating count', 'rating_count', 'votes', 'reviews'])
   );
 
   const perfumers = parseStringList([
-    ...parseStringList(getField(row, ['perfumers', 'perfumer', 'nose'])),
-    cleanDisplayToken(getField(row, ['perfumer1'])),
-    cleanDisplayToken(getField(row, ['perfumer2'])),
+    ...parseStringList(getField(lowerRow, ['perfumers', 'perfumer', 'nose'])),
+    cleanDisplayToken(getField(lowerRow, ['perfumer1'])),
+    cleanDisplayToken(getField(lowerRow, ['perfumer2'])),
   ]);
 
   const mainAccords = parseStringList([
-    ...parseStringList(getField(row, ['main accords', 'main_accords', 'accords'])),
-    cleanDisplayToken(getField(row, ['mainaccord1'])),
-    cleanDisplayToken(getField(row, ['mainaccord2'])),
-    cleanDisplayToken(getField(row, ['mainaccord3'])),
-    cleanDisplayToken(getField(row, ['mainaccord4'])),
-    cleanDisplayToken(getField(row, ['mainaccord5'])),
+    ...parseStringList(getField(lowerRow, ['main accords', 'main_accords', 'accords'])),
+    cleanDisplayToken(getField(lowerRow, ['mainaccord1'])),
+    cleanDisplayToken(getField(lowerRow, ['mainaccord2'])),
+    cleanDisplayToken(getField(lowerRow, ['mainaccord3'])),
+    cleanDisplayToken(getField(lowerRow, ['mainaccord4'])),
+    cleanDisplayToken(getField(lowerRow, ['mainaccord5'])),
   ]);
 
-  const csvTop = parseStringList(getField(row, ['top notes', 'top_notes', 'top']));
-  const csvMid = parseStringList(getField(row, ['middle notes', 'middle_notes', 'heart notes', 'middle']));
-  const csvBase = parseStringList(getField(row, ['base notes', 'base_notes', 'base']));
-  const csvGeneric = parseStringList(getField(row, ['notes', 'all_notes']));
+  const csvTop = parseStringList(getField(lowerRow, ['top notes', 'top_notes', 'top']));
+  const csvMid = parseStringList(getField(lowerRow, ['middle notes', 'middle_notes', 'heart notes', 'middle']));
+  const csvBase = parseStringList(getField(lowerRow, ['base notes', 'base_notes', 'base']));
+  const csvGeneric = parseStringList(getField(lowerRow, ['notes', 'all_notes']));
 
   const topNotes = csvTop.length > 0 ? csvTop : descMeta.topFromDesc;
   const middleNotes = csvMid.length > 0 ? csvMid : descMeta.middleFromDesc;
@@ -550,7 +557,7 @@ export function normalizeCatalogRow(row, datasetName = 'fra_perfumes') {
   );
 
   const explicitImageUrl = normalizeImageUrl(
-    getField(row, ['image_url', 'image', 'photo', 'thumbnail', 'img'])
+    getField(lowerRow, ['image_url', 'image', 'photo', 'thumbnail', 'img'])
   );
   const imageUrl = explicitImageUrl || buildFragranticaBottleImageUrl(externalId);
 

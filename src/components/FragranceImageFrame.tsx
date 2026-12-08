@@ -81,8 +81,8 @@ export function FragranceImageFrame({
     const px = (e.clientX - rect.left) / rect.width - 0.5;
     const py = (e.clientY - rect.top) / rect.height - 0.5;
     setTilt({
-      rx: Number((-py * 7).toFixed(2)),
-      ry: Number((px * 7).toFixed(2)),
+      rx: Number((-py * 6).toFixed(2)),
+      ry: Number((px * 6).toFixed(2)),
       active: true,
     });
   };
@@ -109,18 +109,20 @@ export function FragranceImageFrame({
               transform: tiltTransform,
               transition: tilt.active
                 ? 'transform 90ms ease-out'
-                : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+                : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
             }
           : undefined
       }
-      className={`relative w-full overflow-hidden bg-[#EFEBE0] will-change-transform ${
-        size === 'thumb' ? 'aspect-square rounded-xl' : 'aspect-[4/5] rounded-2xl'
+      className={`relative w-full overflow-hidden border-2 border-black bg-[#F4F4F5] will-change-transform ${
+        size === 'thumb'
+          ? 'aspect-square rounded-[4px]'
+          : 'aspect-[4/5] rounded-[4px]'
       }`}
     >
       {showImage && loadState === 'loading' && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-[#E6E0D2] motion-reduce:animate-none"
+          className="absolute inset-0 animate-pulse bg-[#E4E4E7] motion-reduce:animate-none"
         />
       )}
 
@@ -132,19 +134,19 @@ export function FragranceImageFrame({
           loading="lazy"
           onLoad={() => setLoadState('loaded')}
           onError={handleImageError}
-          className={`h-full w-full object-contain mix-blend-multiply transition-transform duration-300 ease-out motion-reduce:transform-none ${
+          className={`h-full w-full object-contain mix-blend-multiply transition-transform duration-200 ease-out motion-reduce:transform-none ${
             size === 'thumb'
               ? 'p-1.5'
               : size === 'detail'
               ? 'p-6 sm:p-8'
-              : 'p-5 sm:p-6 group-hover:scale-[1.045]'
+              : 'p-4 sm:p-5 group-hover:scale-[1.03]'
           } ${loadState === 'loaded' ? 'opacity-100' : 'opacity-0'}`}
         />
       )}
 
       {!showImage && (
         <div
-          className="flex h-full w-full flex-col items-center justify-center bg-[#EFEBE0] px-4 text-center"
+          className="flex h-full w-full flex-col items-center justify-center bg-[#F4F4F5] px-4 text-center"
           aria-label={`Image unavailable for ${name} by ${brandName}`}
         >
           {size !== 'thumb' && (
@@ -152,30 +154,34 @@ export function FragranceImageFrame({
               viewBox="0 0 80 104"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
-              className="mb-3 h-14 w-11 text-[#D15B1D]/70"
+              className="mb-3 h-14 w-11 text-black"
               aria-hidden="true"
             >
-              <circle cx="40" cy="14" r="7" stroke="currentColor" strokeWidth="1.25" />
-              <path d="M34 21V27H46V21" stroke="currentColor" strokeWidth="1.25" />
-              <path
-                d="M22 33C22 29.6863 24.6863 27 28 27H52C55.3137 27 58 29.6863 58 33V88C58 92.4183 54.4183 96 50 96H30C25.5817 96 22 92.4183 22 88V33Z"
+              <circle cx="40" cy="14" r="7" stroke="currentColor" strokeWidth="2.5" />
+              <path d="M34 21V27H46V21" stroke="currentColor" strokeWidth="2.5" />
+              <rect
+                x="22"
+                y="27"
+                width="36"
+                height="69"
+                rx="4"
                 stroke="currentColor"
-                strokeWidth="1.25"
+                strokeWidth="2.5"
               />
               <text
                 x="40"
-                y="63"
+                y="65"
                 textAnchor="middle"
                 fill="currentColor"
-                fontSize="11"
-                fontFamily="IBM Plex Mono, monospace"
-                fontWeight="500"
+                fontSize="12"
+                fontFamily="Space Mono, monospace"
+                fontWeight="700"
               >
                 {getMonogram(brandName, name)}
               </text>
             </svg>
           )}
-          <span className="font-mono-tabular text-xs font-medium tracking-wider text-[#57524A]">
+          <span className="font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#475569]">
             {size === 'thumb' ? getMonogram(brandName, name) : 'No photo'}
           </span>
         </div>
@@ -184,12 +190,12 @@ export function FragranceImageFrame({
       {cornerNote && size === 'card' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between rounded-full bg-[rgba(250,247,240,0.9)] px-3 py-1 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
+          className="pointer-events-none absolute bottom-2 left-2 right-2 flex items-center justify-between rounded-[4px] border-2 border-black bg-[#CCFF00] px-2.5 py-1 opacity-0 shadow-[2px_2px_0_0_#000] transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
         >
-          <span className="truncate font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#D15B1D]">
+          <span className="truncate font-mono-tabular text-[10px] font-bold uppercase tracking-[0.1em] text-black">
             {cornerNote}
           </span>
-          <span className="shrink-0 font-mono-tabular text-[10px] text-[#57524A]">→</span>
+          <span className="shrink-0 font-mono-tabular text-[10px] font-bold text-black">→</span>
         </div>
       )}
     </div>

@@ -6,10 +6,12 @@ import type {
   UserProfile,
 } from '../types/fragrance';
 
-interface AuthConfigResponse {
+export interface AuthConfigResponse {
   mode: AuthMode;
   supabaseUrl: string | null;
   supabaseAnonKey: string | null;
+  googleClientId: string | null;
+  googleOAuthEnabled: boolean;
 }
 
 export interface AuthSessionState {
@@ -26,16 +28,30 @@ const CLIENT_HEADERS = {
   'X-FragranceLab-Client': '1',
 };
 
+const FALLBACK_CONFIG: AuthConfigResponse = {
+  mode: 'local',
+  supabaseUrl: null,
+  supabaseAnonKey: null,
+  googleClientId: null,
+  googleOAuthEnabled: false,
+};
+
 export async function getAuthConfig(): Promise<AuthConfigResponse> {
   if (!cachedConfigPromise) {
     cachedConfigPromise = fetch('/api/auth/config')
-      .then(async (res) => {
-        if (!res.ok) {
-          return { mode: 'local' as const, supabaseUrl: null, supabaseAnonKey: null };
-        }
-        return (await res.json()) as AuthConfigResponse;
+      .then(async (res): Promise<AuthConfigResponse> => {
+        if (!res.ok) return FALLBACK_CONFIG;
+        const data = (await res.json()) as Partial<AuthConfigResponse>;
+        const mode: AuthMode = data.mode === 'supabase' ? 'supabase' : 'local';
+        return {
+          mode,
+          supabaseUrl: data.supabaseUrl ?? null,
+          supabaseAnonKey: data.supabaseAnonKey ?? null,
+          googleClientId: data.googleClientId ?? null,
+          googleOAuthEnabled: Boolean(data.googleOAuthEnabled),
+        };
       })
-      .catch(() => ({ mode: 'local' as const, supabaseUrl: null, supabaseAnonKey: null }));
+      .catch((): AuthConfigResponse => FALLBACK_CONFIG);
   }
   return cachedConfigPromise;
 }
@@ -65,8 +81,9 @@ function mapSupabaseProfile(
     return {
       id: user.id,
       email: user.email,
+      phone: user.phone ?? null,
       username: null,
-      displayName: user.email.split('@')[0] || 'Collector',
+      displayName: user.email.split('@')[0] || 'Member',
       bio: null,
       preferredClimate: null,
       favoriteFamilies: [],
@@ -77,6 +94,7 @@ function mapSupabaseProfile(
   return {
     id: String(row.id || user.id),
     email: user.email,
+    phone: row.phone ? String(row.phone) : user.phone ?? null,
     username: row.username ? String(row.username) : null,
     displayName: row.display_name ? String(row.display_name) : null,
     bio: row.bio ? String(row.bio) : null,
@@ -166,18 +184,26 @@ export async function subscribeToAuthEvents(
 }
 
 export async function signInWithEmail(
-  email: string,
+  identifier: string,
   password: string
 ): Promise<{ user: AuthUser; profile: UserProfile | null }> {
+  const trimmed = identifier.trim();
   const cfg = await getAuthConfig();
   if (cfg.mode === 'supabase') {
     const supabase = await getSupabaseClient();
     if (!supabase) throw new Error('Authentication service unavailable.');
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error || !data.user || !data.user.email) {
+    const creds = trimmed.includes('@')
+      ? { email: trimmed, password }
+      : { phone: trimmed, password };
+    const { data, error } = await supabase.auth.signInWithPassword(creds);
+    if (error || !data.user) {
       throw new Error(error?.message || 'Unable to sign in.');
     }
-    const user: AuthUser = { id: data.user.id, email: data.user.email };
+    const user: AuthUser = {
+      id: data.user.id,
+      email: data.user.email || trimmed,
+      phone: data.user.phone ?? null,
+    };
     const profile = await fetchUserProfile(user);
     return { user, profile };
   }
@@ -185,7 +211,7 @@ export async function signInWithEmail(
   const res = await fetch('/api/auth/login', {
     method: 'POST',
     headers: CLIENT_HEADERS,
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ identifier: trimmed, password }),
   });
   const data = await res.json();
   if (!res.ok) {
@@ -194,8 +220,227 @@ export async function signInWithEmail(
   return { user: data.user as AuthUser, profile: (data.profile as UserProfile) || null };
 }
 
+function isTrustedOAuthOrigin(origin: string): boolean {
+  if (origin === window.location.origin) return true;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host.endsWith('.run.app');
+  } catch {
+    return false;
+  }
+}
+
+async function signInWithGoogleCredentialToken(
+  credential: string
+): Promise<{ user: AuthUser; profile: UserProfile | null }> {
+  const res = await fetch('/api/auth/google', {
+    method: 'POST',
+    headers: CLIENT_HEADERS,
+    body: JSON.stringify({ credential }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Unable to complete Google sign-in.');
+  }
+  return {
+    user: data.user as AuthUser,
+    profile: (data.profile as UserProfile) || null,
+  };
+}
+
+function loadGoogleIdentityScript(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Browser required.'));
+  const existing = (window as unknown as { google?: { accounts?: { id?: unknown } } }).google?.accounts?.id;
+  if (existing) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const scriptId = 'fragrancelab-gsi-script';
+    const prior = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (prior) {
+      prior.addEventListener('load', () => resolve(), { once: true });
+      prior.addEventListener('error', () => reject(new Error('Unable to load Google Identity script.')), {
+        once: true,
+      });
+      return;
+    }
+    const script = document.createElement('script');
+    script.id = scriptId;
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Unable to load Google Sign-In script.'));
+    document.head.appendChild(script);
+  });
+}
+
+export async function signInWithGoogle(): Promise<{
+  user: AuthUser | null;
+  profile: UserProfile | null;
+  redirected?: boolean;
+}> {
+  const cfg = await getAuthConfig();
+
+  if (cfg.mode === 'supabase') {
+    const supabase = await getSupabaseClient();
+    if (!supabase) throw new Error('Authentication service unavailable.');
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin,
+      },
+    });
+    if (error) {
+      throw new Error(error.message || 'Unable to launch Google sign-in.');
+    }
+    if (data?.url && window.top !== window.self) {
+      window.open(data.url, 'fragrancelab_supabase_google', 'width=540,height=660');
+    }
+    return { user: null, profile: null, redirected: true };
+  }
+
+  if (cfg.googleOAuthEnabled) {
+    // Open blank popup synchronously from user gesture to prevent popup blocking
+    const popup = window.open(
+      'about:blank',
+      'fragrancelab_google_oauth',
+      'width=540,height=660,menubar=no,toolbar=no'
+    );
+    if (!popup) {
+      throw new Error('Popup was blocked by your browser. Allow popups for this site and try again.');
+    }
+
+    try {
+      const urlRes = await fetch(
+        `/api/auth/google/url?origin=${encodeURIComponent(window.location.origin)}`
+      );
+      const urlData = (await urlRes.json()) as { url?: string; error?: string };
+      if (!urlRes.ok || !urlData.url) {
+        popup.close();
+        throw new Error(urlData.error || 'Unable to initialize Google Sign-In.');
+      }
+      popup.location.href = urlData.url;
+    } catch (err) {
+      try {
+        popup.close();
+      } catch {
+        // ignore close failure
+      }
+      throw err;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const cleanup = () => {
+        window.removeEventListener('message', onMessage);
+        clearInterval(closePoll);
+        clearTimeout(timeoutId);
+      };
+
+      const onMessage = (event: MessageEvent) => {
+        if (!isTrustedOAuthOrigin(event.origin)) return;
+        const data = event.data as { type?: string; error?: string } | null;
+        if (!data) return;
+        if (data.type === 'FRAGRANCELAB_GOOGLE_AUTH_SUCCESS') {
+          settled = true;
+          cleanup();
+          resolve();
+        } else if (data.type === 'FRAGRANCELAB_GOOGLE_AUTH_ERROR') {
+          settled = true;
+          cleanup();
+          reject(new Error(data.error || 'Google sign-in failed.'));
+        }
+      };
+
+      const closePoll = setInterval(() => {
+        if (popup.closed && !settled) {
+          settled = true;
+          cleanup();
+          reject(new Error('Google sign-in window was closed before completing.'));
+        }
+      }, 450);
+
+      const timeoutId = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          try {
+            popup.close();
+          } catch {
+            // ignore
+          }
+          reject(new Error('Google sign-in timed out. Please try again.'));
+        }
+      }, 120_000);
+
+      window.addEventListener('message', onMessage);
+    });
+
+    const session = await initAuthSession();
+    if (!session.user) {
+      throw new Error('Google sign-in completed, but session cookies were blocked.');
+    }
+    return { user: session.user, profile: session.profile };
+  }
+
+  if (cfg.googleClientId) {
+    await loadGoogleIdentityScript();
+    const gsi = (
+      window as unknown as {
+        google?: {
+          accounts?: {
+            id?: {
+              initialize: (opts: {
+                client_id: string;
+                callback: (resp: { credential?: string }) => void;
+              }) => void;
+              prompt: (cb?: (n: { isNotDisplayed?: () => boolean; isSkippedMoment?: () => boolean }) => void) => void;
+            };
+          };
+        };
+      }
+    ).google?.accounts?.id;
+
+    if (!gsi) {
+      throw new Error('Google Sign-In service failed to initialize.');
+    }
+
+    const credential = await new Promise<string>((resolve, reject) => {
+      let resolved = false;
+      gsi.initialize({
+        client_id: cfg.googleClientId!,
+        callback: (resp) => {
+          if (resolved) return;
+          resolved = true;
+          if (resp.credential) resolve(resp.credential);
+          else reject(new Error('Google did not return a sign-in credential.'));
+        },
+      });
+      gsi.prompt((notification) => {
+        if (resolved) return;
+        if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
+          resolved = true;
+          reject(
+            new Error(
+              'Google Sign-In prompt was dismissed. Please try again or sign in with email.'
+            )
+          );
+        }
+      });
+    });
+
+    return signInWithGoogleCredentialToken(credential);
+  }
+
+  throw new Error(
+    'Google Sign-In is currently unavailable. Sign in with email or phone below.'
+  );
+}
+
 export async function signUpWithEmail(params: {
-  email: string;
+  email?: string;
+  phone?: string;
   password: string;
   displayName?: string;
   username?: string;
@@ -208,28 +453,51 @@ export async function signUpWithEmail(params: {
   if (cfg.mode === 'supabase') {
     const supabase = await getSupabaseClient();
     if (!supabase) throw new Error('Authentication service unavailable.');
-    const { data, error } = await supabase.auth.signUp({
-      email: params.email,
-      password: params.password,
-      options: {
-        data: {
-          display_name: params.displayName?.trim() || undefined,
-          username: params.username?.trim().toLowerCase() || undefined,
-        },
-      },
-    });
+    const emailVal = params.email?.trim() || '';
+    const phoneVal = params.phone?.trim() || '';
+    if (!emailVal && !phoneVal) {
+      throw new Error('Provide an email address or phone number.');
+    }
+    const signUpPayload = emailVal
+      ? {
+          email: emailVal,
+          password: params.password,
+          options: {
+            data: {
+              display_name: params.displayName?.trim() || undefined,
+              username: params.username?.trim().toLowerCase() || undefined,
+              phone: phoneVal || undefined,
+            },
+          },
+        }
+      : {
+          phone: phoneVal,
+          password: params.password,
+          options: {
+            data: {
+              display_name: params.displayName?.trim() || undefined,
+              username: params.username?.trim().toLowerCase() || undefined,
+            },
+          },
+        };
+    const { data, error } = await supabase.auth.signUp(signUpPayload);
     if (error) {
       throw new Error(error.message || 'Unable to create account.');
     }
-    if (!data.session || !data.user || !data.user.email) {
+    if (!data.session || !data.user) {
       return { user: null, profile: null, needsEmailConfirmation: true };
     }
-    const user: AuthUser = { id: data.user.id, email: data.user.email };
+    const user: AuthUser = {
+      id: data.user.id,
+      email: data.user.email || phoneVal,
+      phone: data.user.phone || phoneVal || null,
+    };
     let profile = await fetchUserProfile(user);
-    if (params.displayName?.trim() || params.username?.trim()) {
+    if (params.displayName?.trim() || params.username?.trim() || phoneVal) {
       profile = await saveUserProfile(user, {
         displayName: params.displayName?.trim() || null,
         username: params.username?.trim().toLowerCase() || null,
+        phone: phoneVal || null,
       }).catch(() => profile);
     }
     return { user, profile, needsEmailConfirmation: false };
@@ -270,7 +538,7 @@ export async function requestPasswordReset(email: string): Promise<{ supported: 
   return {
     supported: false,
     message:
-      'Self-service email reset is active when Supabase Auth is connected. When signed in locally, you can update your password anytime from your Account & Profile panel.',
+      'Update your password anytime from your Account page while signed in.',
   };
 }
 
@@ -342,7 +610,7 @@ export async function saveUserProfile(
   patch: Partial<
     Pick<
       UserProfile,
-      'username' | 'displayName' | 'bio' | 'preferredClimate' | 'favoriteFamilies' | 'avatarUrl'
+      'phone' | 'username' | 'displayName' | 'bio' | 'preferredClimate' | 'favoriteFamilies' | 'avatarUrl'
     >
   >
 ): Promise<UserProfile | null> {
@@ -352,6 +620,7 @@ export async function saveUserProfile(
     if (!supabase) throw new Error('Profile service unavailable.');
 
     const payload: Record<string, unknown> = { id: user.id };
+    if (patch.phone !== undefined) payload.phone = patch.phone;
     if (patch.username !== undefined) payload.username = patch.username;
     if (patch.displayName !== undefined) payload.display_name = patch.displayName;
     if (patch.bio !== undefined) payload.bio = patch.bio;

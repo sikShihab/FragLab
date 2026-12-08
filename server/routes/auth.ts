@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import {
   createAccount,
@@ -5,10 +6,14 @@ import {
   deleteSession,
   deleteUserEntry,
   findAccountByEmail,
+  findAccountByIdentifier,
+  findAccountByPhone,
   getUserProfile,
   listUserEntries,
+  normalizePhoneNumber,
   resolveSession,
   updateAccountPassword,
+  upsertGoogleAccount,
   upsertUserEntry,
   upsertUserProfile,
   verifyPassword,
@@ -17,6 +22,7 @@ import {
 export const authRouter = Router();
 
 const SESSION_COOKIE_NAME = 'fragrancelab_session';
+const GOOGLE_STATE_COOKIE_NAME = 'fragrancelab_google_state';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{2,32}$/;
 
@@ -83,7 +89,7 @@ function setSessionCookie(req: Request, res: Response, token: string): void {
   } else {
     parts.push('SameSite=Lax');
   }
-  res.setHeader('Set-Cookie', parts.join('; '));
+  res.append('Set-Cookie', parts.join('; '));
 }
 
 function clearSessionCookie(req: Request, res: Response): void {
@@ -99,7 +105,7 @@ function clearSessionCookie(req: Request, res: Response): void {
   } else {
     parts.push('SameSite=Lax');
   }
-  res.setHeader('Set-Cookie', parts.join('; '));
+  res.append('Set-Cookie', parts.join('; '));
 }
 
 function isSafeHttpUrl(raw: string): boolean {
@@ -135,6 +141,166 @@ async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction
   next();
 }
 
+function getGoogleOAuthSettings(): {
+  clientId: string | null;
+  clientSecret: string | null;
+  oauthEnabled: boolean;
+} {
+  const clientId =
+    (process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '').trim() || null;
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim() || null;
+  return {
+    clientId,
+    clientSecret,
+    oauthEnabled: Boolean(clientId && clientSecret),
+  };
+}
+
+function resolveAppOrigin(req: Request, queryOrigin?: string): string {
+  const configured = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  if (configured && isSafeHttpUrl(configured)) {
+    return configured;
+  }
+  if (queryOrigin && isSafeHttpUrl(queryOrigin)) {
+    try {
+      const parsed = new URL(queryOrigin);
+      const host = parsed.hostname.toLowerCase();
+      if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.run.app')) {
+        return parsed.origin;
+      }
+    } catch {
+      // fall back to request headers
+    }
+  }
+  const proto = isHttpsRequest(req) ? 'https' : 'http';
+  const host = req.get('host') || 'localhost:3000';
+  return `${proto}://${host}`;
+}
+
+function setOAuthStateCookie(req: Request, res: Response, state: string): void {
+  const isSecure = isHttpsRequest(req);
+  const parts = [
+    `${GOOGLE_STATE_COOKIE_NAME}=${encodeURIComponent(state)}`,
+    'Path=/',
+    'HttpOnly',
+    'Max-Age=600',
+  ];
+  if (isSecure) {
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearOAuthStateCookie(req: Request, res: Response): void {
+  const isSecure = isHttpsRequest(req);
+  const parts = [
+    `${GOOGLE_STATE_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'Max-Age=0',
+  ];
+  if (isSecure) {
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+interface VerifiedGoogleUser {
+  sub: string;
+  email: string;
+  name: string | null;
+  picture: string | null;
+}
+
+async function verifyGoogleIdToken(
+  idToken: string,
+  expectedClientId: string
+): Promise<VerifiedGoogleUser> {
+  const url = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`;
+  const tokenRes = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!tokenRes.ok) {
+    throw new Error('Google rejected the provided sign-in token.');
+  }
+  const payload = (await tokenRes.json()) as Record<string, unknown>;
+  const aud = String(payload.aud || '');
+  const iss = String(payload.iss || '');
+  const sub = String(payload.sub || '');
+  const email = String(payload.email || '').trim().toLowerCase();
+  const emailVerified = payload.email_verified === true || payload.email_verified === 'true';
+
+  if (aud !== expectedClientId) {
+    throw new Error('Google token audience mismatch.');
+  }
+  if (iss !== 'accounts.google.com' && iss !== 'https://accounts.google.com') {
+    throw new Error('Untrusted Google token issuer.');
+  }
+  if (!sub || !EMAIL_REGEX.test(email) || !emailVerified) {
+    throw new Error('Google account email must be verified.');
+  }
+
+  return {
+    sub,
+    email,
+    name: typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim() : null,
+    picture:
+      typeof payload.picture === 'string' && isSafeHttpUrl(payload.picture)
+        ? payload.picture
+        : null,
+  };
+}
+
+function renderGoogleCallbackHtml(payload: { ok: boolean; error?: string }): string {
+  const safePayload = JSON.stringify(
+    payload.ok
+      ? { type: 'FRAGRANCELAB_GOOGLE_AUTH_SUCCESS' }
+      : { type: 'FRAGRANCELAB_GOOGLE_AUTH_ERROR', error: payload.error || 'Google sign-in failed.' }
+  );
+  const statusHeading = payload.ok ? 'Signed in with Google' : 'Google sign-in interrupted';
+  const statusBody = payload.ok
+    ? 'Authentication complete. Returning to FragranceLab…'
+    : 'You may close this window and try again.';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${statusHeading} — FragranceLab</title>
+    <style>
+      body { font-family: system-ui, -apple-system, sans-serif; background: #F7F4EF; color: #1C1A17; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 24px; }
+      .card { max-width: 380px; border: 1px solid rgba(28,26,23,0.12); background: #FAF8F5; padding: 24px; border-radius: 12px; text-align: center; }
+      h1 { font-size: 18px; margin: 0 0 8px; }
+      p { font-size: 13px; color: #635D54; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>${statusHeading}</h1>
+      <p>${statusBody}</p>
+    </div>
+    <script>
+      (function () {
+        var msg = ${safePayload};
+        try {
+          if (window.opener) {
+            window.opener.postMessage(msg, '*');
+            window.close();
+          } else if (msg.type === 'FRAGRANCELAB_GOOGLE_AUTH_SUCCESS') {
+            window.location.href = '/';
+          }
+        } catch (e) {
+          // fallback: user can close window manually
+        }
+      })();
+    </script>
+  </body>
+</html>`;
+}
+
 authRouter.get('/auth/config', (_req, res) => {
   const supabaseUrl =
     process.env.VITE_SUPABASE_URL ||
@@ -146,11 +312,183 @@ authRouter.get('/auth/config', (_req, res) => {
     '';
 
   const supabaseEnabled = Boolean(supabaseUrl && supabaseAnonKey);
+  const google = getGoogleOAuthSettings();
   res.json({
     mode: supabaseEnabled ? 'supabase' : 'local',
     supabaseUrl: supabaseEnabled ? supabaseUrl : null,
     supabaseAnonKey: supabaseEnabled ? supabaseAnonKey : null,
+    googleClientId: google.clientId,
+    googleOAuthEnabled: google.oauthEnabled,
   });
+});
+
+authRouter.get('/auth/google/url', (req, res) => {
+  const google = getGoogleOAuthSettings();
+  if (!google.clientId || !google.clientSecret) {
+    res.status(503).json({
+      error:
+        'Google OAuth is not configured on the server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.',
+    });
+    return;
+  }
+
+  const originParam = typeof req.query.origin === 'string' ? req.query.origin : undefined;
+  const baseUrl = resolveAppOrigin(req, originParam);
+  const redirectUri = `${baseUrl}/api/auth/google/callback`;
+  const state = crypto.randomBytes(24).toString('hex');
+  setOAuthStateCookie(req, res, state);
+
+  const params = new URLSearchParams({
+    client_id: google.clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    prompt: 'select_account',
+  });
+
+  res.json({
+    url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+    redirectUri,
+  });
+});
+
+authRouter.get(['/auth/google/callback', '/auth/google/callback/'], async (req, res) => {
+  const google = getGoogleOAuthSettings();
+  const cookies = parseCookies(req.headers.cookie);
+  const expectedState = cookies[GOOGLE_STATE_COOKIE_NAME] || '';
+  const returnedState = typeof req.query.state === 'string' ? req.query.state : '';
+
+  clearOAuthStateCookie(req, res);
+
+  if (typeof req.query.error === 'string' && req.query.error) {
+    res.status(400).send(renderGoogleCallbackHtml({ ok: false, error: 'Google sign-in was cancelled.' }));
+    return;
+  }
+
+  if (
+    !expectedState ||
+    !returnedState ||
+    expectedState.length !== returnedState.length ||
+    !crypto.timingSafeEqual(Buffer.from(expectedState), Buffer.from(returnedState))
+  ) {
+    res.status(403).send(renderGoogleCallbackHtml({ ok: false, error: 'Invalid OAuth state parameter.' }));
+    return;
+  }
+
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  if (!code || !google.clientId || !google.clientSecret) {
+    res.status(400).send(renderGoogleCallbackHtml({ ok: false, error: 'Missing Google authorization code.' }));
+    return;
+  }
+
+  try {
+    const baseUrl = resolveAppOrigin(req);
+    const redirectUri = `${baseUrl}/api/auth/google/callback`;
+
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: google.clientId,
+        client_secret: google.clientSecret,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+      }).toString(),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!tokenRes.ok) {
+      throw new Error('Failed to exchange Google authorization code.');
+    }
+
+    const tokenJson = (await tokenRes.json()) as {
+      id_token?: string;
+      access_token?: string;
+    };
+
+    let verifiedUser: VerifiedGoogleUser | null = null;
+    if (tokenJson.id_token) {
+      verifiedUser = await verifyGoogleIdToken(tokenJson.id_token, google.clientId);
+    } else if (tokenJson.access_token) {
+      const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+        headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!infoRes.ok) throw new Error('Unable to read Google profile.');
+      const info = (await infoRes.json()) as Record<string, unknown>;
+      const email = String(info.email || '').trim().toLowerCase();
+      const sub = String(info.sub || '');
+      const verified = info.email_verified === true || info.email_verified === 'true';
+      if (!sub || !EMAIL_REGEX.test(email) || !verified) {
+        throw new Error('Google account email is not verified.');
+      }
+      verifiedUser = {
+        sub,
+        email,
+        name: typeof info.name === 'string' ? info.name.trim() : null,
+        picture: typeof info.picture === 'string' && isSafeHttpUrl(info.picture) ? info.picture : null,
+      };
+    }
+
+    if (!verifiedUser) {
+      throw new Error('Google did not return an identity payload.');
+    }
+
+    const account = await upsertGoogleAccount({
+      email: verifiedUser.email,
+      googleSub: verifiedUser.sub,
+      displayName: verifiedUser.name,
+      avatarUrl: verifiedUser.picture,
+    });
+    const sessionToken = await createSession(account.userId);
+    setSessionCookie(req, res, sessionToken);
+
+    res.send(renderGoogleCallbackHtml({ ok: true }));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Google sign-in failed.';
+    console.error('[authRouter] Google OAuth callback error:', message);
+    res.status(400).send(renderGoogleCallbackHtml({ ok: false, error: message }));
+  }
+});
+
+authRouter.post('/auth/google', requireClientHeader, async (req, res) => {
+  if (!checkAuthRateLimit(req, res)) return;
+  const google = getGoogleOAuthSettings();
+  if (!google.clientId) {
+    res.status(503).json({
+      error: 'Google Sign-In is not configured on the server. Set GOOGLE_CLIENT_ID.',
+    });
+    return;
+  }
+
+  try {
+    const credential = typeof req.body?.credential === 'string' ? req.body.credential.trim() : '';
+    if (!credential || credential.length > 4096) {
+      res.status(400).json({ error: 'Valid Google ID credential is required.' });
+      return;
+    }
+
+    const verifiedUser = await verifyGoogleIdToken(credential, google.clientId);
+    const account = await upsertGoogleAccount({
+      email: verifiedUser.email,
+      googleSub: verifiedUser.sub,
+      displayName: verifiedUser.name,
+      avatarUrl: verifiedUser.picture,
+    });
+    const sessionToken = await createSession(account.userId);
+    setSessionCookie(req, res, sessionToken);
+    const profile = await getUserProfile(account.userId);
+
+    res.json({
+      user: { id: account.userId, email: account.email },
+      profile,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to verify Google Sign-In.';
+    res.status(401).json({ error: message });
+  }
 });
 
 authRouter.get('/auth/session', async (req, res) => {
@@ -163,7 +501,7 @@ authRouter.get('/auth/session', async (req, res) => {
     }
     const profile = await getUserProfile(session.userId);
     res.json({
-      user: { id: session.userId, email: session.email },
+      user: { id: session.userId, email: session.email, phone: session.phone },
       profile,
     });
   } catch {
@@ -174,17 +512,30 @@ authRouter.get('/auth/session', async (req, res) => {
 authRouter.post('/auth/signup', requireClientHeader, async (req, res) => {
   if (!checkAuthRateLimit(req, res)) return;
   try {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const rawPhone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const displayName =
       typeof req.body?.displayName === 'string' ? req.body.displayName.trim().slice(0, 60) : '';
     const rawUsername =
       typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
 
-    if (!EMAIL_REGEX.test(email)) {
+    const normalizedPhone = rawPhone ? normalizePhoneNumber(rawPhone) : null;
+    if (rawPhone && !normalizedPhone) {
+      res.status(400).json({ error: 'Enter a valid phone number (7–15 digits, optional +).' });
+      return;
+    }
+
+    if (!rawEmail && !normalizedPhone) {
+      res.status(400).json({ error: 'Please provide an email address or phone number.' });
+      return;
+    }
+
+    if (rawEmail && !EMAIL_REGEX.test(rawEmail)) {
       res.status(400).json({ error: 'Please provide a valid email address.' });
       return;
     }
+
     if (password.length < 8 || password.length > 128) {
       res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
       return;
@@ -196,14 +547,30 @@ authRouter.post('/auth/signup', requireClientHeader, async (req, res) => {
       return;
     }
 
-    const existing = await findAccountByEmail(email);
-    if (existing) {
-      res.status(409).json({ error: 'An account with this email already exists.' });
+    const effectiveEmail =
+      rawEmail || `phone_${normalizedPhone!.replace(/\D/g, '')}@phone.fraglab.local`;
+
+    const existingEmail = await findAccountByEmail(effectiveEmail);
+    if (existingEmail) {
+      res.status(409).json({
+        error: rawEmail
+          ? 'An account with this email already exists.'
+          : 'An account with this phone number already exists.',
+      });
       return;
     }
 
+    if (normalizedPhone) {
+      const existingPhone = await findAccountByPhone(normalizedPhone);
+      if (existingPhone) {
+        res.status(409).json({ error: 'An account with this phone number already exists.' });
+        return;
+      }
+    }
+
     const created = await createAccount({
-      email,
+      email: effectiveEmail,
+      phone: normalizedPhone,
       password,
       displayName: displayName || null,
       username: rawUsername || null,
@@ -213,13 +580,13 @@ authRouter.post('/auth/signup', requireClientHeader, async (req, res) => {
     const profile = await getUserProfile(created.userId);
 
     res.status(201).json({
-      user: { id: created.userId, email: created.email },
+      user: { id: created.userId, email: created.email, phone: created.phone },
       profile,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg.toLowerCase().includes('unique') || msg.toLowerCase().includes('constraint')) {
-      res.status(409).json({ error: 'That email or username is already registered.' });
+      res.status(409).json({ error: 'That email, phone number, or username is already registered.' });
       return;
     }
     res.status(500).json({ error: 'Unable to create account.' });
@@ -229,16 +596,33 @@ authRouter.post('/auth/signup', requireClientHeader, async (req, res) => {
 authRouter.post('/auth/login', requireClientHeader, async (req, res) => {
   if (!checkAuthRateLimit(req, res)) return;
   try {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const identifier =
+      typeof req.body?.identifier === 'string' && req.body.identifier.trim()
+        ? req.body.identifier.trim()
+        : typeof req.body?.phone === 'string' && req.body.phone.trim()
+        ? req.body.phone.trim()
+        : typeof req.body?.email === 'string'
+        ? req.body.email.trim()
+        : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (!EMAIL_REGEX.test(email) || !password) {
-      res.status(400).json({ error: 'Valid email and password are required.' });
+    if (!identifier || !password) {
+      res.status(400).json({ error: 'Email or phone number and password are required.' });
       return;
     }
 
-    const account = await findAccountByEmail(email);
+    const isEmail = identifier.includes('@');
+    if (isEmail && !EMAIL_REGEX.test(identifier)) {
+      res.status(400).json({ error: 'Please provide a valid email address.' });
+      return;
+    }
+    if (!isEmail && !normalizePhoneNumber(identifier)) {
+      res.status(400).json({ error: 'Please provide a valid email or phone number.' });
+      return;
+    }
+
+    const account = await findAccountByIdentifier(identifier);
     if (!account || !verifyPassword(password, account.passwordHash)) {
-      res.status(401).json({ error: 'Invalid email or password.' });
+      res.status(401).json({ error: 'Invalid credentials.' });
       return;
     }
 
@@ -247,7 +631,7 @@ authRouter.post('/auth/login', requireClientHeader, async (req, res) => {
     const profile = await getUserProfile(account.id);
 
     res.json({
-      user: { id: account.id, email: account.email },
+      user: { id: account.id, email: account.email, phone: account.phone },
       profile,
     });
   } catch {
@@ -325,11 +709,25 @@ authRouter.put('/user/profile', requireClientHeader, requireAuth, async (req: Au
       return;
     }
 
+    const phone =
+      body.phone === null
+        ? null
+        : typeof body.phone === 'string'
+        ? body.phone.trim() === ''
+          ? null
+          : normalizePhoneNumber(body.phone)
+        : undefined;
+    if (typeof body.phone === 'string' && body.phone.trim() !== '' && !phone) {
+      res.status(400).json({ error: 'Phone number must have 7–15 digits.' });
+      return;
+    }
+
     const favoriteFamilies = Array.isArray(body.favoriteFamilies)
       ? body.favoriteFamilies.map((f: unknown) => String(f).trim().slice(0, 32)).filter(Boolean).slice(0, 8)
       : undefined;
 
     const updated = await upsertUserProfile(req.authUser!.userId, {
+      phone,
       username,
       displayName:
         body.displayName === null
@@ -357,7 +755,7 @@ authRouter.put('/user/profile', requireClientHeader, requireAuth, async (req: Au
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg.toLowerCase().includes('unique') || msg.toLowerCase().includes('constraint')) {
-      res.status(409).json({ error: 'That username is already taken.' });
+      res.status(409).json({ error: 'That phone number or username is already in use.' });
       return;
     }
     res.status(500).json({ error: 'Failed to update profile.' });

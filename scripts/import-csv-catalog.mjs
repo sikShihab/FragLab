@@ -239,7 +239,7 @@ export async function runImport(rawArgs = process.argv.slice(2)) {
   const { perfumesPath, cleanedPath } = await findCsvInputFiles(args.perfumes, args.cleaned);
   if (!perfumesPath) {
     throw new Error(
-      'Required file fra_perfumes.csv was not found in workspace root, ./data, ./public/data, or ./public/assets/aistudio.'
+      'Required file fra_perfumes.csv was not found in ./data/imports, ./data, or workspace root.'
     );
   }
   if (!cleanedPath && args.requireCleaned) {

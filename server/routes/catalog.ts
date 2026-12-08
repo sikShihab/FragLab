@@ -7,9 +7,33 @@ import {
   getFragrancesByIds,
   queryCatalogPage,
 } from '../db.js';
+import { searchLivePerfumesWithGrounding } from '../services/live-perfume-search.js';
+import { runSemanticFragranceSearch } from '../services/semantic-search.js';
 import type { CatalogCategory, CatalogSearchParams } from '../types.js';
 
 export const catalogRouter = Router();
+
+catalogRouter.get('/health', async (_req, res) => {
+  try {
+    const status = await getCatalogStatus();
+    const healthy = !status.configured || status.connected;
+    res.status(healthy ? 200 : 503).json({
+      ok: healthy,
+      provider: status.provider,
+      connected: status.connected,
+      schemaReady: status.schemaReady,
+      ready: status.ready,
+      totalFragrances: status.totalFragrances,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(503).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Health check failed',
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
 
 catalogRouter.get('/status', async (_req, res) => {
   try {
@@ -43,6 +67,61 @@ catalogRouter.get('/discover/sections', async (_req, res) => {
     res.status(500).json({
       error: 'Failed to load discover sections.',
       detail: err instanceof Error ? err.message : 'Unknown error',
+    });
+  }
+});
+
+catalogRouter.get('/live/perfumes', async (req, res) => {
+  try {
+    const query = typeof req.query.q === 'string' ? req.query.q : undefined;
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const feed = await searchLivePerfumesWithGrounding({ query, forceRefresh });
+    res.json(feed);
+  } catch (err) {
+    res.status(500).json({
+      error: 'Failed to fetch live perfume search.',
+      detail: err instanceof Error ? err.message : 'Unknown error',
+    });
+  }
+});
+
+catalogRouter.get('/trending/live', async (req, res) => {
+  try {
+    const query = typeof req.query.q === 'string' ? req.query.q : undefined;
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const feed = await searchLivePerfumesWithGrounding({ query, forceRefresh });
+    res.json(feed);
+  } catch (err) {
+    res.status(500).json({
+      error: 'Failed to fetch live trending perfumes.',
+      detail: err instanceof Error ? err.message : 'Unknown error',
+    });
+  }
+});
+
+catalogRouter.post('/semantic-search', async (req, res) => {
+  try {
+    const body = (req.body || {}) as {
+      query?: string;
+      mediaData?: string;
+      mediaMimeType?: string;
+      limit?: number;
+    };
+    const result = await runSemanticFragranceSearch({
+      query: body.query,
+      mediaData: body.mediaData,
+      mediaMimeType: body.mediaMimeType,
+      limit: body.limit,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({
+      status: 'error',
+      configured: Boolean(process.env.GEMINI_API_KEY),
+      query: null,
+      mediaIncluded: false,
+      message: err instanceof Error ? err.message : 'Semantic search failed.',
+      matches: [],
     });
   }
 });

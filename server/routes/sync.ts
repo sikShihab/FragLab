@@ -26,9 +26,12 @@ syncRouter.post('/sync/auto-refresh', async (_req, res) => {
       status: getSyncStatus(),
     });
   } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Unknown error';
+    console.error('[syncRouter] /sync/auto-refresh failed:', detail);
     res.status(500).json({
       error: 'Automatic release check failed.',
-      detail: err instanceof Error ? err.message : 'Unknown error',
+      detail,
+      status: getSyncStatus(),
     });
   }
 });
@@ -50,9 +53,12 @@ syncRouter.post('/sync/releases', async (req, res) => {
       status: getSyncStatus(),
     });
   } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Unknown error';
+    console.error('[syncRouter] /sync/releases failed:', detail);
     res.status(500).json({
       error: 'Release sync failed.',
-      detail: err instanceof Error ? err.message : 'Unknown error',
+      detail,
+      status: getSyncStatus(),
     });
   }
 });

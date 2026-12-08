@@ -54,18 +54,16 @@ export function FragranceCard({
       return `OG · ${cls.dupes.length} ${cls.dupes.length === 1 ? 'dupe' : 'dupes'}`;
     }
     if (cls?.tier === 'niche') return 'Niche';
-    if (cls?.tier === 'dupe') return 'Inspired House';
+    if (cls?.tier === 'dupe') return 'Inspired';
     return null;
   })();
 
-  const hasActiveState = isOnShelf || isWishlisted || isCompared;
-
   return (
-    <article className="group flex flex-col">
+    <article className="group flex flex-col justify-between rounded-[8px] border-4 border-black bg-white p-3 text-black shadow-[8px_8px_0_0_#000] transition-transform hover:-translate-y-1">
       <button
         type="button"
         onClick={() => onSelect(fragrance)}
-        className="text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-primary)]"
+        className="text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
       >
         <FragranceImageFrame
           name={fragrance.name}
@@ -78,63 +76,61 @@ export function FragranceCard({
 
         <div className="mt-3">
           <div className="flex items-baseline justify-between gap-2">
-            <p className="truncate font-mono-tabular text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+            <p className="truncate font-mono-tabular text-[11px] font-bold uppercase tracking-[0.1em] text-[#475569]">
               {fragrance.brandName}
             </p>
             {fragrance.releaseYear && (
-              <span className="shrink-0 font-mono-tabular text-[10px] text-[var(--text-muted)]">
+              <span className="shrink-0 font-mono-tabular text-[11px] font-bold text-[#475569]">
                 {fragrance.releaseYear}
               </span>
             )}
           </div>
 
-          <h3 className="mt-0.5 line-clamp-2 font-display text-[1.08rem] font-semibold leading-[1.2] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)]">
+          <h3 className="mt-1 line-clamp-2 font-display text-2xl uppercase leading-[0.96] text-black group-hover:underline">
             {fragrance.name}
           </h3>
 
           {previewNotes && (
-            <p className="mt-1 line-clamp-1 text-xs text-[var(--text-secondary)]">
+            <p className="mt-2 line-clamp-1 text-xs font-medium text-[#475569]">
               {previewNotes}
             </p>
           )}
 
           {lineageLine && (
-            <p className="mt-1 line-clamp-1 font-mono-tabular text-[10px] uppercase tracking-[0.1em] text-[var(--accent-secondary)]">
+            <p className="mt-2 inline-block rounded-[4px] border-2 border-black bg-[#CCFF00] px-2 py-0.5 font-mono-tabular text-[10px] font-bold uppercase text-black">
               {lineageLine}
             </p>
           )}
         </div>
       </button>
 
-      <div
-        className={`mt-2 flex items-center gap-1.5 pt-1 text-[11px] transition-opacity duration-200 ${
-          hasActiveState
-            ? 'opacity-100'
-            : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
-        }`}
-      >
+      <div className="mt-3 flex items-center gap-1.5 border-t-2 border-black pt-2.5 text-[11px]">
         <button
           type="button"
           onClick={() => onToggleShelf(fragrance)}
           aria-pressed={isOnShelf}
-          className={`inline-flex min-h-[28px] items-center gap-1 px-2.5 font-medium whitespace-nowrap ${
-            isOnShelf ? 'lg-btn-primary' : 'lg-btn text-[var(--text-secondary)]'
+          className={`inline-flex min-h-[30px] items-center gap-1 rounded-[4px] border-2 border-black px-2 font-mono-tabular text-[10px] font-bold uppercase whitespace-nowrap ${
+            isOnShelf
+              ? 'bg-[#CCFF00] text-black'
+              : 'bg-white text-black shadow-[2px_2px_0_0_#000] hover:bg-[#CCFF00]'
           }`}
         >
           {isOnShelf ? (
             <Check className="h-3 w-3" aria-hidden="true" />
           ) : (
-            <Plus className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+            <Plus className="h-3 w-3" aria-hidden="true" />
           )}
-          <span>{isOnShelf ? 'On Shelf' : 'Shelf'}</span>
+          <span>{isOnShelf ? 'Owned' : 'Shelf'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => onToggleWishlist(fragrance)}
           aria-pressed={isWishlisted}
-          className={`inline-flex min-h-[28px] items-center gap-1 px-2.5 font-medium whitespace-nowrap ${
-            isWishlisted ? 'lg-btn-primary' : 'lg-btn text-[var(--text-secondary)]'
+          className={`inline-flex min-h-[30px] items-center gap-1 rounded-[4px] border-2 border-black px-2 font-mono-tabular text-[10px] font-bold uppercase whitespace-nowrap ${
+            isWishlisted
+              ? 'bg-[#CCFF00] text-black'
+              : 'bg-white text-black shadow-[2px_2px_0_0_#000] hover:bg-[#CCFF00]'
           }`}
         >
           <Bookmark className="h-3 w-3" aria-hidden="true" />
@@ -145,8 +141,10 @@ export function FragranceCard({
           type="button"
           onClick={() => onToggleCompare(fragrance)}
           aria-pressed={isCompared}
-          className={`ml-auto inline-flex min-h-[28px] items-center gap-1 px-2.5 font-medium whitespace-nowrap ${
-            isCompared ? 'lg-btn-primary' : 'lg-btn text-[var(--text-secondary)]'
+          className={`ml-auto inline-flex min-h-[30px] items-center gap-1 rounded-[4px] border-2 border-black px-2 font-mono-tabular text-[10px] font-bold uppercase whitespace-nowrap ${
+            isCompared
+              ? 'bg-black text-[#CCFF00]'
+              : 'bg-white text-black shadow-[2px_2px_0_0_#000] hover:bg-[#CCFF00]'
           }`}
         >
           <Scale className="h-3 w-3" aria-hidden="true" />

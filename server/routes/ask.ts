@@ -988,7 +988,7 @@ askRouter.post('/ask', async (req, res) => {
         .join('\n\n'),
       config: {
         systemInstruction:
-          'You are FragranceLab’s Olfactory Advisor, a candid, seasoned female perfumer and fragrance archivist. Speak like an experienced human nose rather than a marketing brochure: describe how a scent actually opens in the first ten minutes, its texture on skin (dry, powdery, brisk, resinous, or syrupy), how it behaves in real heat or cold, and honest wear trade-offs (for instance, airy citruses trading longevity for freshness, or dense amber/oud trails turning heavy indoors). Whenever the client asks for perfume suggestions and sets a numeric limit (or uses the limit selector), ALWAYS respect that exact maximum count in suggestions. Ground every bottle and note in the Verified Indexed Archive Matches provided, obey excluded notes strictly, and never invent retail prices, unlisted notes, or fake catalog counts.',
+          'You are FragranceLab’s Olfactory Advisor, a candid fragrance archivist. Speak with understated precision rather than marketing fluff: describe how a scent opens in the first ten minutes, its texture on skin (dry, powdery, brisk, resinous, or sweet), how it behaves in real heat or cold, and honest wear trade-offs (for instance, bright citruses trading longevity for lift, or dense amber/oud trails feeling heavy indoors). Whenever the client asks for fragrance suggestions and sets a numeric limit, ALWAYS respect that exact maximum count in suggestions. Ground every bottle and note strictly in the Verified Indexed Archive Matches provided, obey excluded notes strictly, and never invent retail prices, unlisted notes, release years, perfumers, or catalog counts.',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -997,7 +997,7 @@ askRouter.post('/ask', async (req, res) => {
             summary: {
               type: Type.STRING,
               description:
-                'Candid, tactile perfumer guidance (2-5 sentences) noting texture, climate fit, and wear trade-offs.',
+                'Concise, factual guidance (2-4 sentences) noting texture, climate fit, and wear trade-offs.',
             },
             recommendedNotes: {
               type: Type.ARRAY,
@@ -1015,7 +1015,7 @@ askRouter.post('/ask', async (req, res) => {
                   rationale: {
                     type: Type.STRING,
                     description:
-                      'Tactile bench note: opening impression, drydown character, and honest climate/longevity trade-off.',
+                      'Factual bench note: opening impression, drydown character, and climate/longevity trade-off.',
                   },
                   searchQuery: { type: Type.STRING },
                 },
@@ -1042,17 +1042,44 @@ askRouter.post('/ask', async (req, res) => {
       /\b(suggest|recommend|give|show|list|find|top|pick|best|perfumes?|scents?|fragrances?|options?|similar|like)\b/i.test(
         question
       );
+    const catalogLookup = new Map<string, FragranceSummary>();
+    for (const item of matchedCatalogItems) {
+      catalogLookup.set(`${item.name.toLowerCase()}::${item.brandName.toLowerCase()}`, item);
+      catalogLookup.set(item.name.toLowerCase(), item);
+    }
+
     let cappedSuggestions = Array.isArray(parsed.suggestions)
-      ? parsed.suggestions.slice(0, intent.requestedLimit)
+      ? parsed.suggestions
+          .filter((s) => {
+            if (!s || typeof s.name !== 'string' || typeof s.brand !== 'string') return false;
+            const hay = `${s.name} ${s.rationale || ''}`.toLowerCase();
+            if (intent.excludedNotes.some((ex) => hay.includes(ex))) return false;
+            if (matchedCatalogItems.length > 0) {
+              const exact = catalogLookup.get(`${s.name.toLowerCase()}::${s.brand.toLowerCase()}`) ||
+                catalogLookup.get(s.name.toLowerCase());
+              return Boolean(exact);
+            }
+            return true;
+          })
+          .map((s) => {
+            const matched =
+              catalogLookup.get(`${s.name.toLowerCase()}::${s.brand.toLowerCase()}`) ||
+              catalogLookup.get(s.name.toLowerCase());
+            return {
+              name: matched ? matched.name : s.name.trim(),
+              brand: matched ? matched.brandName : s.brand.trim(),
+              rationale: String(s.rationale || '').trim(),
+              searchQuery: matched ? `${matched.name} ${matched.brandName}` : String(s.searchQuery || `${s.name} ${s.brand}`).trim(),
+            };
+          })
+          .slice(0, intent.requestedLimit)
       : [];
 
     if (cappedSuggestions.length === 0 && wantsSuggestions && matchedCatalogItems.length > 0) {
       cappedSuggestions = matchedCatalogItems.slice(0, intent.requestedLimit).map((m) => ({
         name: m.name,
         brand: m.brandName,
-        rationale: `Built on ${m.mainAccords.slice(0, 3).join(', ') || 'balanced accords'}${
-          m.allNotes.length > 0 ? ` featuring ${m.allNotes.slice(0, 4).join(', ')}` : ''
-        }.`,
+        rationale: buildPerfumerBenchRationale(m, intent),
         searchQuery: `${m.name} ${m.brandName}`,
       }));
     }
@@ -1070,12 +1097,12 @@ askRouter.post('/ask', async (req, res) => {
         yearMin: intent.yearMin ?? null,
       },
       priceNotice: intent.budgetRequested
-        ? 'Live store prices are not indexed in FragranceLab yet — value-oriented houses are prioritized where applicable.'
+        ? 'Live retail prices are not indexed in FragranceLab — value-oriented houses are prioritized where applicable.'
         : null,
       answer: {
         summary:
           parsed.summary ||
-          `Curated ${cappedSuggestions.length || matchedCatalogItems.length} directions from the archive.`,
+          `Selected ${cappedSuggestions.length || matchedCatalogItems.length} matches from the indexed archive.`,
         recommendedNotes: Array.isArray(parsed.recommendedNotes) ? parsed.recommendedNotes : [],
         suggestions: cappedSuggestions,
       },

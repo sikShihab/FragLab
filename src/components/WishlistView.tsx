@@ -76,13 +76,13 @@ export function WishlistView({
       )}
 
       {entries.length === 0 ? (
-        <div className="lg-panel rounded-2xl py-14 px-6 text-center">
+        <div className="lg-panel rounded-[8px] py-14 px-6 text-center">
           <Bookmark className="mx-auto h-7 w-7 text-[var(--accent-primary)]" aria-hidden="true" />
           <h2 className="mt-3 font-display text-2xl font-semibold text-[var(--text-primary)]">
             Your sampling wishlist is empty
           </h2>
           <p className="mx-auto mt-2 max-w-[46ch] text-sm text-[var(--text-secondary)]">
-            Browse the Archive or use the Scent Finder to save creations you want to sample next.
+            Browse the Archive or use the Finder to save creations you want to sample next.
           </p>
           <button
             type="button"

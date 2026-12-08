@@ -150,7 +150,8 @@ export type AppView =
   | 'analytics'
   | 'ask'
   | 'finder'
-  | 'account';
+  | 'account'
+  | 'login';
 
 export interface WishlistEntry {
   fragrance: Fragrance;
@@ -176,11 +177,13 @@ export type AuthMode = 'supabase' | 'local';
 export interface AuthUser {
   id: string;
   email: string;
+  phone?: string | null;
 }
 
 export interface UserProfile {
   id: string;
   email: string;
+  phone: string | null;
   username: string | null;
   displayName: string | null;
   bio: string | null;
@@ -188,6 +191,62 @@ export interface UserProfile {
   favoriteFamilies: string[];
   avatarUrl: string | null;
   updatedAt: string;
+}
+
+export interface LiveGroundingSource {
+  title: string;
+  uri: string;
+}
+
+export interface LivePerfumeEntry {
+  name: string;
+  brandName: string;
+  category: 'trending' | 'new_release' | 'popular' | 'dupe';
+  releaseYear: number | null;
+  priceRange: string | null;
+  notesSummary: string | null;
+  reason: string;
+  dupeOf: string | null;
+  catalogId: string | null;
+  sourceUrl?: string | null;
+  imageUrl?: string | null;
+}
+
+export interface LivePerfumeNewsItem {
+  headline: string;
+  sourceName: string;
+  publishedHint: string | null;
+  summary: string;
+  url: string | null;
+}
+
+export interface LivePerfumeFeedResponse {
+  query: string | null;
+  configured: boolean;
+  providerMode?: 'public_scraper' | 'scraper_and_gemini' | 'gemini';
+  status: 'ok' | 'unavailable' | 'error';
+  message: string | null;
+  fetchedAt: string;
+  cached: boolean;
+  trendingNow: LivePerfumeEntry[];
+  newReleases: LivePerfumeEntry[];
+  news: LivePerfumeNewsItem[];
+  sources: LiveGroundingSource[];
+}
+
+export interface SemanticMatchItem {
+  fragrance: Fragrance;
+  similarity: number;
+  matchPercent: number;
+}
+
+export interface SemanticSearchResponse {
+  status: 'ok' | 'unavailable' | 'error';
+  configured: boolean;
+  query: string | null;
+  mediaIncluded: boolean;
+  message: string | null;
+  matches: SemanticMatchItem[];
 }
 
 export interface UserFragranceEntryRecord {
@@ -285,11 +344,13 @@ export interface ScentoSearchResponse {
 export interface ReleaseSyncResult {
   startedAt: string;
   completedAt: string;
+  durationMs?: number;
   mode: string;
   imported: number;
   enriched: number;
   imagesAdded: number;
   checkedSources: string[];
+  sourceErrors?: Array<{ source: string; message: string }>;
   addedSamples: { name: string; brandName: string; releaseYear: number | null }[];
   totalFragrances: number;
   totalBrands: number;
@@ -300,6 +361,8 @@ export interface ReleaseSyncStatus {
   intervalHours: number;
   running: boolean;
   lastSyncAt: string | null;
+  lastAttemptAt?: string | null;
+  lastError?: string | null;
   lastResult: ReleaseSyncResult | null;
   recent2025PlusCount: number;
 }

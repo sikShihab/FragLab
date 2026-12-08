@@ -300,7 +300,13 @@ export function useCollectionStore() {
       patch: Partial<
         Pick<
           UserProfile,
-          'username' | 'displayName' | 'bio' | 'preferredClimate' | 'favoriteFamilies' | 'avatarUrl'
+          | 'phone'
+          | 'username'
+          | 'displayName'
+          | 'bio'
+          | 'preferredClimate'
+          | 'favoriteFamilies'
+          | 'avatarUrl'
         >
       >
     ): Promise<UserProfile | null> => {

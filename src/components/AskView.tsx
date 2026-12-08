@@ -164,7 +164,7 @@ export function AskView({
         },
       ]);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to reach Perfumer AI.');
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to reach Olfactory Advisor.');
       setQuestion(trimmed);
     } finally {
       setLoading(false);
@@ -193,23 +193,23 @@ export function AskView({
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
         <header className="border-b border-[var(--border-hairline)] pb-8">
           <p className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[var(--accent-primary)]">
-            Olfactory Consultation
+            Archive Consultation
           </p>
           <h1
             id="advisor-heading"
             className="mt-2 font-display text-4xl font-semibold text-[var(--text-primary)] sm:text-5xl [text-wrap:balance]"
           >
-            Perfumer AI
+            Olfactory Advisor
           </h1>
           <p className="mt-3 max-w-[60ch] text-sm leading-relaxed text-[var(--text-secondary)]">
-            Ask for any exact bottle count, compare against a benchmark scent, or filter by weather and exclusions—grounded directly in indexed note pyramids.
+            Request an exact bottle count, compare against a benchmark scent, or filter by weather and note exclusions—grounded in indexed note pyramids.
           </p>
         </header>
 
-        {/* Liquid Glass Prompt Composer */}
+        {/* Prompt Composer */}
         <form
           onSubmit={handleSubmit}
-          className="lg-panel mt-8 rounded-2xl p-5 sm:p-6"
+          className="lg-panel mt-8 rounded-[8px] p-5 sm:p-6"
         >
           <label htmlFor="advisor-question" className="sr-only">
             What olfactory direction are you looking for?
@@ -428,7 +428,7 @@ export function AskView({
         {errorMsg && (
           <div
             role="alert"
-            className="mt-6 rounded-2xl border border-[#7A2E1D]/30 bg-[#FAF0EC] px-4 py-3 text-xs leading-relaxed text-[#7A2E1D] dark:bg-[#3A1E18] dark:text-[#F5B8AA]"
+            className="mt-6 rounded-[8px] border-4 border-black bg-[#CCFF00] px-4 py-3 text-xs font-bold leading-relaxed text-black shadow-[4px_4px_0_0_#000]"
           >
             {errorMsg}
           </div>
@@ -468,7 +468,7 @@ export function AskView({
 
                   {/* Honest Mode / Price Notice */}
                   {(turn.response.notice || turn.response.priceNotice) && (
-                    <p className="lg-panel rounded-2xl px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    <p className="lg-panel rounded-[8px] px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
                       {[turn.response.notice, turn.response.priceNotice].filter(Boolean).join(' ')}
                     </p>
                   )}
@@ -697,12 +697,12 @@ export function AskView({
           </div>
         )}
 
-        {/* Quiet Loading State */}
+        {/* Loading State */}
         {loading && (
           <div className="mt-8 border-t border-[var(--border-hairline)] pt-6">
             <div className="flex items-center gap-2 text-xs font-medium text-[var(--accent-primary)]">
               <Sparkles className="h-4 w-4 animate-pulse" aria-hidden="true" />
-              <span>Consulting the FragranceLab archive &amp; balancing accords...</span>
+              <span>Searching the archive and matching note pyramids...</span>
             </div>
             <div className="mt-3 h-3 w-3/4 animate-pulse rounded bg-[var(--bg-surface)]" />
             <div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-[var(--bg-surface)]" />

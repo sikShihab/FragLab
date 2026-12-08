@@ -1,10 +1,9 @@
-import { ArrowRight, Orbit, RotateCcw, RotateCw, X } from 'lucide-react';
+import { ArrowRight, RotateCcw, RotateCw, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { fetchCatalogPage } from '../lib/api';
 import type { Fragrance } from '../types/fragrance';
 import { FragranceImageFrame } from './FragranceImageFrame';
-import { OlfactoryOrbit3D } from './three/OlfactoryOrbit3D';
 
 export interface ScentFamilyNode {
   id: string;
@@ -21,7 +20,7 @@ const SCENT_FAMILIES: ScentFamilyNode[] = [
     id: 'fresh',
     label: 'Fresh',
     accordQuery: 'fresh',
-    swatch: '#0E857A',
+    swatch: '#5A7665',
     description: 'Snapped green stems, cool linen air, and clean skin musks.',
     subfamilies: [
       { name: 'Crisp Green', noteQuery: 'galbanum', hint: 'Fig leaf, petitgrain' },
@@ -39,7 +38,7 @@ const SCENT_FAMILIES: ScentFamilyNode[] = [
     id: 'citrus',
     label: 'Citrus',
     accordQuery: 'citrus',
-    swatch: '#D98A36',
+    swatch: '#B9873E',
     description: 'Cold-pressed rinds and bitter petitgrain for bright openings.',
     subfamilies: [
       { name: 'Bergamot', noteQuery: 'bergamot', hint: 'Calabrian peel' },
@@ -57,7 +56,7 @@ const SCENT_FAMILIES: ScentFamilyNode[] = [
     id: 'aquatic',
     label: 'Aquatic',
     accordQuery: 'aquatic',
-    swatch: '#4FA8B8',
+    swatch: '#5E7C85',
     description: 'Mineral sea salt, rain on dark stone, and transparent coastal air.',
     subfamilies: [
       { name: 'Salt Mist', noteQuery: 'sea salt', hint: 'Kelp, driftwood' },
@@ -75,7 +74,7 @@ const SCENT_FAMILIES: ScentFamilyNode[] = [
     id: 'aromatic',
     label: 'Aromatic',
     accordQuery: 'aromatic',
-    swatch: '#5B8A72',
+    swatch: '#5F745B',
     description: 'Dry lavender, wild rosemary, clary sage, and fougère backbone.',
     subfamilies: [
       { name: 'Fougère', noteQuery: 'lavender', hint: 'Lavender, oakmoss' },
@@ -93,7 +92,7 @@ const SCENT_FAMILIES: ScentFamilyNode[] = [
     id: 'floral',
     label: 'Floral',
     accordQuery: 'floral',
-    swatch: '#B4635E',
+    swatch: '#9F6660',
     description: 'Garden rosewater, powdery iris root, and nocturnal jasmine.',
     subfamilies: [
       { name: 'Rose', noteQuery: 'rose', hint: 'Damask rose, peony' },
@@ -111,7 +110,7 @@ const SCENT_FAMILIES: ScentFamilyNode[] = [
     id: 'woody',
     label: 'Woody',
     accordQuery: 'woody',
-    swatch: '#A85D2A',
+    swatch: '#8C5A32',
     description: 'Dry pencil cedar, earthy vetiver root, and creamy sandalwood.',
     subfamilies: [
       { name: 'Vetiver', noteQuery: 'vetiver', hint: 'Haitian vetiver, cedar' },
@@ -129,7 +128,7 @@ const SCENT_FAMILIES: ScentFamilyNode[] = [
     id: 'spicy',
     label: 'Spicy',
     accordQuery: 'warm spicy',
-    swatch: '#D15B1D',
+    swatch: '#A45032',
     description: 'Cracked green cardamom, saffron threads, pink pepper, and bark.',
     subfamilies: [
       { name: 'Cool Spice', noteQuery: 'cardamom', hint: 'Cardamom, pink pepper' },
@@ -147,7 +146,7 @@ const SCENT_FAMILIES: ScentFamilyNode[] = [
     id: 'amber',
     label: 'Amber',
     accordQuery: 'amber',
-    swatch: '#C4712B',
+    swatch: '#A66A38',
     description: 'Labdanum resin, church incense tears, and golden benzoin.',
     subfamilies: [
       { name: 'Incense', noteQuery: 'frankincense', hint: 'Olibanum, myrrh' },
@@ -165,7 +164,7 @@ const SCENT_FAMILIES: ScentFamilyNode[] = [
     id: 'gourmand',
     label: 'Gourmand',
     accordQuery: 'sweet',
-    swatch: '#8B5A3C',
+    swatch: '#7B543E',
     description: 'Toasted tonka bean, dark rum, roasted cacao, and cured vanilla.',
     subfamilies: [
       { name: 'Vanilla', noteQuery: 'vanilla', hint: 'Bourbon pod, tonka' },
@@ -216,7 +215,6 @@ function describeArcWedge(
 }
 
 export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelProps) {
-  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
   const [activeIndex, setActiveIndex] = useState(5);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [selectedNote, setSelectedNote] = useState<string>('');
@@ -276,31 +274,13 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
   };
 
   return (
-    <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
-      {/* Left: 3D Olfactory Constellation OR 2D Dial */}
+    <div className="disruptor-surface grid grid-cols-1 items-start gap-10 text-black lg:grid-cols-12 lg:gap-12">
+      {/* Left: Archival 2D Accord Dial */}
       <div className="flex flex-col items-center lg:col-span-5">
-        <div className="mb-4 flex w-full items-center justify-between gap-2">
-          <div className="lg-pill-track inline-flex items-center gap-1 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setViewMode('3d')}
-              className={`lg-pill inline-flex items-center gap-1.5 px-3 py-1 font-medium ${
-                viewMode === '3d' ? 'lg-pill-active text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              <Orbit className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-              <span>3D Orbit</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('2d')}
-              className={`lg-pill px-3 py-1 font-medium ${
-                viewMode === '2d' ? 'lg-pill-active text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              2D Dial
-            </button>
-          </div>
+        <div className="mb-3 flex w-full max-w-[360px] items-center justify-between gap-2">
+          <span className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            Accord Dial
+          </span>
 
           <div className="flex items-center gap-2">
             <button
@@ -327,145 +307,137 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
           </div>
         </div>
 
-        {viewMode === '3d' ? (
-          <div className="w-full">
-            <OlfactoryOrbit3D
-              mode="families"
-              families={SCENT_FAMILIES}
-              activeFamilyIndex={activeIndex}
-              onSelectFamily={handleSelectFamily}
+        <div className="relative w-full max-w-[360px]">
+          <svg
+            viewBox="0 0 400 400"
+            className="h-auto w-full select-none"
+            role="img"
+            aria-label="Olfactory dial across nine fragrance families"
+          >
+            <circle
+              cx={200}
+              cy={200}
+              r={186}
+              fill="none"
+              stroke="#000000"
+              strokeWidth={3}
             />
-            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-              {SCENT_FAMILIES.map((fam, idx) => (
-                <button
+            <circle
+              cx={200}
+              cy={200}
+              r={68}
+              fill="#FFFFFF"
+              stroke="#000000"
+              strokeWidth={3}
+            />
+
+            {SCENT_FAMILIES.map((fam, idx) => {
+              const startAngle = idx * sliceDeg;
+              const endAngle = startAngle + sliceDeg;
+              const midAngle = startAngle + sliceDeg / 2;
+              const isSelected = idx === activeIndex;
+              const isHovered = idx === hoveredIndex;
+              const labelPt = polarToCartesian(200, 200, 126, midAngle);
+
+              return (
+                <g
                   key={fam.id}
-                  type="button"
                   onClick={() => handleSelectFamily(idx)}
-                  className={`lg-pill px-2.5 py-1 text-[11px] font-medium ${
-                    idx === activeIndex ? 'lg-btn-primary' : 'lg-pill-idle'
-                  }`}
+                  onMouseEnter={() => setHoveredIndex(idx)}
+                  onMouseLeave={() => setHoveredIndex(null)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Select ${fam.label}`}
+                  aria-pressed={isSelected}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleSelectFamily(idx);
+                    }
+                  }}
+                  className="cursor-pointer focus:outline-none"
                 >
-                  {fam.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="relative w-full max-w-[360px]">
-            <svg
-              viewBox="0 0 400 400"
-              className="h-auto w-full select-none"
-              role="img"
-              aria-label="Olfactory dial across nine fragrance families"
-            >
-              <circle
-                cx={200}
-                cy={200}
-                r={186}
-                fill="none"
-                stroke="var(--border-hairline-strong)"
-                strokeWidth={0.8}
-              />
-              <circle
-                cx={200}
-                cy={200}
-                r={68}
-                fill="var(--bg-elevated)"
-                stroke="var(--border-hairline-strong)"
-                strokeWidth={0.9}
-              />
-
-              {SCENT_FAMILIES.map((fam, idx) => {
-                const startAngle = idx * sliceDeg;
-                const endAngle = startAngle + sliceDeg;
-                const midAngle = startAngle + sliceDeg / 2;
-                const isSelected = idx === activeIndex;
-                const isHovered = idx === hoveredIndex;
-                const labelPt = polarToCartesian(200, 200, 126, midAngle);
-
-                return (
-                  <g
-                    key={fam.id}
-                    onClick={() => handleSelectFamily(idx)}
-                    onMouseEnter={() => setHoveredIndex(idx)}
-                    onMouseLeave={() => setHoveredIndex(null)}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Select ${fam.label}`}
-                    aria-pressed={isSelected}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSelectFamily(idx);
-                      }
-                    }}
-                    className="cursor-pointer focus:outline-none"
+                  <path
+                    d={describeArcWedge(
+                      200,
+                      200,
+                      72,
+                      isSelected ? 176 : isHovered ? 172 : 168,
+                      startAngle + 1,
+                      endAngle - 1
+                    )}
+                    fill={isSelected ? '#CCFF00' : fam.swatch}
+                    fillOpacity={isSelected ? 1 : isHovered ? 0.55 : 0.25}
+                    stroke="#000000"
+                    strokeWidth={isSelected ? 3 : 1.5}
+                    style={{ transition: 'all 180ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+                  />
+                  <text
+                    x={labelPt.x}
+                    y={labelPt.y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    className="pointer-events-none font-mono-tabular text-[11px] font-bold uppercase"
+                    fill="#000000"
                   >
-                    <path
-                      d={describeArcWedge(
-                        200,
-                        200,
-                        72,
-                        isSelected ? 176 : isHovered ? 172 : 168,
-                        startAngle + 1,
-                        endAngle - 1
-                      )}
-                      fill={fam.swatch}
-                      fillOpacity={isSelected ? 0.88 : isHovered ? 0.5 : 0.25}
-                      style={{ transition: 'all 220ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-                    />
-                    <text
-                      x={labelPt.x}
-                      y={labelPt.y}
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      className="pointer-events-none font-display text-[12px] font-semibold"
-                      fill={isSelected ? '#FAF7F0' : 'var(--text-primary)'}
-                    >
-                      {fam.label}
-                    </text>
-                  </g>
-                );
-              })}
+                    {fam.label}
+                  </text>
+                </g>
+              );
+            })}
 
-              <motion.g
-                animate={{ rotate: dialRotation }}
-                transition={{ type: 'spring', stiffness: 220, damping: 28 }}
-                style={{ transformOrigin: '200px 200px' }}
-                className="pointer-events-none"
-              >
-                <line
-                  x1={200}
-                  y1={142}
-                  x2={200}
-                  y2={125}
-                  stroke="var(--accent-primary)"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                />
-              </motion.g>
+            <motion.g
+              animate={{ rotate: dialRotation }}
+              transition={{ type: 'spring', stiffness: 220, damping: 28 }}
+              style={{ transformOrigin: '200px 200px' }}
+              className="pointer-events-none"
+            >
+              <line
+                x1={200}
+                y1={142}
+                x2={200}
+                y2={125}
+                stroke="#000000"
+                strokeWidth={3}
+                strokeLinecap="round"
+              />
+            </motion.g>
 
-              <text
-                x={200}
-                y={194}
-                textAnchor="middle"
-                fill="var(--text-primary)"
-                className="font-display text-[20px] font-semibold"
-              >
-                {displayFamily.label}
-              </text>
-              <text
-                x={200}
-                y={214}
-                textAnchor="middle"
-                fill="var(--text-secondary)"
-                className="font-mono-tabular text-[9.5px] uppercase tracking-[0.16em]"
-              >
-                {selectedNote || 'Family Index'}
-              </text>
-            </svg>
-          </div>
-        )}
+            <text
+              x={200}
+              y={194}
+              textAnchor="middle"
+              fill="#000000"
+              className="font-display text-[22px] uppercase"
+            >
+              {displayFamily.label}
+            </text>
+            <text
+              x={200}
+              y={214}
+              textAnchor="middle"
+              fill="#475569"
+              className="font-mono-tabular text-[9.5px] font-bold uppercase tracking-[0.16em]"
+            >
+              {selectedNote || 'Family Index'}
+            </text>
+          </svg>
+        </div>
+
+        <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+          {SCENT_FAMILIES.map((fam, idx) => (
+            <button
+              key={fam.id}
+              type="button"
+              onClick={() => handleSelectFamily(idx)}
+              className={`lg-pill px-2.5 py-1 text-[11px] font-medium ${
+                idx === activeIndex ? 'lg-btn-primary' : 'lg-pill-idle'
+              }`}
+            >
+              {fam.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Right: Clean Family Folio & Live Matching Bottles */}
@@ -531,7 +503,7 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
             </div>
 
             {/* Borderless Surface Subfamilies */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {activeFamily.subfamilies.map((sub) => {
                 const isSubActive = selectedNote === sub.noteQuery;
                 return (
@@ -540,14 +512,14 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
                     type="button"
                     aria-pressed={isSubActive}
                     onClick={() => setSelectedNote(isSubActive ? '' : sub.noteQuery)}
-                    className={`rounded-2xl px-3.5 py-3 text-left transition-colors ${
+                    className={`rounded-[8px] border-4 border-black px-3.5 py-3 text-left transition-all ${
                       isSubActive
-                        ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
-                        : 'bg-[var(--bg-surface)]/70 text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+                        ? 'bg-[#CCFF00] text-black shadow-none translate-x-[2px] translate-y-[2px]'
+                        : 'bg-white text-black shadow-[4px_4px_0_0_#000] hover:bg-[#CCFF00]'
                     }`}
                   >
-                    <p className="text-xs font-semibold">{sub.name}</p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{sub.hint}</p>
+                    <p className="font-mono-tabular text-xs font-bold uppercase">{sub.name}</p>
+                    <p className="mt-1 text-[11px] font-medium text-[#475569]">{sub.hint}</p>
                   </button>
                 );
               })}
@@ -558,12 +530,12 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
         {/* Live Bottles */}
         <div className="mt-6">
           <div className="flex items-baseline justify-between gap-2">
-            <p className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
-              Live Matches · {activeFamily.label}
+            <p className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.14em] text-[#475569]">
+              Matches · {activeFamily.label}
               {selectedNote ? ` / ${selectedNote}` : ''}
             </p>
             {!loadingSamples && sampleTotal > 0 && (
-              <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
+              <span className="font-mono-tabular text-[11px] font-bold text-[#475569]">
                 {sampleTotal.toLocaleString()}
               </span>
             )}
@@ -572,16 +544,16 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
           {loadingSamples ? (
             <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
               {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="h-44 animate-pulse rounded-2xl bg-[var(--bg-surface)]" />
+                <div key={n} className="h-44 animate-pulse rounded-[8px] border-4 border-black bg-[#E4E4E7]" />
               ))}
             </div>
           ) : samples.length === 0 ? (
-            <div className="mt-3 py-4 text-xs text-[var(--text-secondary)]">
+            <div className="mt-3 py-4 text-xs font-medium text-[#475569]">
               No photographed entries for this combination.{' '}
               <button
                 type="button"
                 onClick={() => setSelectedNote('')}
-                className="font-semibold text-[var(--accent-primary)] hover:underline"
+                className="font-bold text-black underline hover:bg-[#CCFF00]"
               >
                 Show all {activeFamily.label}
               </button>
@@ -593,7 +565,7 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
                   key={item.id}
                   type="button"
                   onClick={() => onSelectFragrance(item)}
-                  className="group text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-primary)]"
+                  className="group rounded-[8px] border-4 border-black bg-white p-2.5 text-left text-black shadow-[4px_4px_0_0_#000] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
                 >
                   <FragranceImageFrame
                     name={item.name}
@@ -602,10 +574,10 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
                     size="card"
                     interactiveTilt
                   />
-                  <p className="mt-2 truncate font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+                  <p className="mt-2 truncate font-mono-tabular text-[10px] font-bold uppercase tracking-[0.1em] text-[#475569]">
                     {item.brandName}
                   </p>
-                  <p className="truncate font-display text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
+                  <p className="truncate font-display text-lg uppercase text-black group-hover:underline">
                     {item.name}
                   </p>
                 </button>

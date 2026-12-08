@@ -57,7 +57,7 @@ const AXES: {
 export function FragranceFingerprint({
   fragrance,
   scento,
-  accentHex = '#D15B1D',
+  accentHex = '#000000',
 }: FragranceFingerprintProps) {
   const [focusedAxis, setFocusedAxis] = useState<string | null>(null);
 
@@ -109,7 +109,7 @@ export function FragranceFingerprint({
     };
   }, [fragrance, scento]);
 
-  const inkStroke = accentHex === '#8C5A32' || !accentHex ? '#8C5A32' : accentHex;
+  const inkStroke = !accentHex || accentHex === '#8C5A32' ? '#000000' : accentHex;
   const activeAxisDetail =
     radarData.find((d) => d.axis === focusedAxis) ||
     [...radarData].sort((a, b) => b.score - a.score)[0];
@@ -138,21 +138,22 @@ export function FragranceFingerprint({
               <PolarAngleAxis
                 dataKey="axis"
                 tick={{
-                  fill: 'var(--text-secondary)',
+                  fill: '#000000',
                   fontSize: 11,
-                  fontFamily: 'Cormorant Garamond, Georgia, serif',
+                  fontFamily: 'Space Mono, monospace',
+                  fontWeight: 700,
                 }}
               />
               <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-hairline-strong)',
-                  borderRadius: 12,
-                  color: 'var(--text-primary)',
+                  backgroundColor: '#FFFFFF',
+                  border: '3px solid #000000',
+                  borderRadius: 4,
+                  color: '#000000',
                   fontSize: 11,
-                  fontFamily: 'IBM Plex Mono, monospace',
-                  boxShadow: 'none',
+                  fontFamily: 'Space Mono, monospace',
+                  boxShadow: '4px 4px 0 0 #000000',
                 }}
                 formatter={(val: unknown) => [`${val} / 100`, 'Index']}
               />
@@ -216,10 +217,10 @@ export function FragranceFingerprint({
                 type="button"
                 onMouseEnter={() => setFocusedAxis(row.axis)}
                 onClick={() => setFocusedAxis(row.axis)}
-                className={`flex flex-col rounded-xl border px-3 py-2 text-left transition-colors ${
+                className={`flex flex-col rounded-[8px] border-2 px-3 py-2 text-left transition-colors ${
                   selected
-                    ? 'lg-panel border-[var(--accent-primary)] text-[var(--text-primary)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)]/65 text-[var(--text-secondary)] hover:border-[var(--accent-primary)]'
+                    ? 'border-black bg-[#CCFF00] text-black shadow-[3px_3px_0_0_#000]'
+                    : 'border-black bg-white text-black hover:bg-[#F4F4F5]'
                 }`}
               >
                 <span className="truncate text-[10px] font-medium uppercase tracking-wider">

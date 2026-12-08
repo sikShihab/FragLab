@@ -12,10 +12,9 @@ const DEFAULT_SQLITE_PATH = path.resolve(process.cwd(), 'data', 'fragrancelab.db
 
 export async function findCsvInputFiles(explicitPerfumes, explicitCleaned) {
   const searchDirs = [
-    process.cwd(),
+    path.resolve(process.cwd(), 'data', 'imports'),
     path.resolve(process.cwd(), 'data'),
-    path.resolve(process.cwd(), 'public', 'data'),
-    path.resolve(process.cwd(), 'public', 'assets', 'aistudio'),
+    process.cwd(),
   ];
 
   async function locate(explicit, prefix) {
@@ -47,6 +46,7 @@ export function initSqliteSchema(db) {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;
+    PRAGMA busy_timeout = 10000;
     PRAGMA foreign_keys = ON;
 
     CREATE TABLE IF NOT EXISTS brands (
@@ -206,7 +206,12 @@ export async function importCatalogToSqlite(options = {}) {
   try {
     db.exec('BEGIN IMMEDIATE');
 
-    const checkExistingStmt = db.prepare('SELECT id FROM fragrances WHERE external_id = ?');
+    const existingExternalIds = new Set(
+      db
+        .prepare('SELECT external_id FROM fragrances')
+        .all()
+        .map((row) => Number(row.external_id))
+    );
     const upsertBrandStmt = db.prepare(`
       INSERT INTO brands (id, slug, name, country, updated_at)
       VALUES (?, ?, ?, ?, datetime('now'))
@@ -264,8 +269,7 @@ export async function importCatalogToSqlite(options = {}) {
         upsertBrandStmt.run(r.brandId, r.brandId.replace(/^brand-/, ''), r.brandName, r.country || null);
       }
 
-      const existed = checkExistingStmt.get(r.externalId);
-      if (existed) updatedRecords += 1;
+      if (existingExternalIds.has(r.externalId)) updatedRecords += 1;
       else importedFragrances += 1;
 
       upsertFragranceStmt.run(
@@ -331,6 +335,11 @@ export async function importCatalogToSqlite(options = {}) {
     `).run(importedFragrances, updatedRecords, Number(totalImagesRow.cnt), runId);
 
     db.exec('COMMIT');
+    try {
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch {
+      // checkpoint best-effort
+    }
 
     const summary = {
       dbPath,
@@ -376,7 +385,8 @@ export async function importCatalogToSqlite(options = {}) {
 export function isSqliteReady(dbPath = DEFAULT_SQLITE_PATH) {
   if (!fs.existsSync(dbPath)) return false;
   try {
-    const db = new DatabaseSync(dbPath, { open: true });
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    db.exec('PRAGMA busy_timeout = 5000;');
     const row = db.prepare('SELECT COUNT(*) AS cnt FROM fragrances').get();
     db.close();
     return Number(row?.cnt || 0) > 0;

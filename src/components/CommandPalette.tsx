@@ -30,20 +30,20 @@ interface CommandPaletteProps {
 }
 
 const DESTINATIONS: { id: AppView; label: string; subtitle: string; icon: typeof Home }[] = [
-  { id: 'home', label: 'Home Stage', subtitle: '3D showcase, trending & OG/dupe discovery', icon: Home },
-  { id: 'catalog', label: 'Archive', subtitle: 'Full catalog, smart sorting & category filters', icon: Compass },
-  { id: 'finder', label: 'Scent Finder', subtitle: '3-step guided olfactory consultation', icon: Wand2 },
-  { id: 'ask', label: 'Perfumer Advisor', subtitle: 'Direct scent advice from your archive', icon: Sparkles },
-  { id: 'shelf', label: 'My Shelf', subtitle: 'Owned bottles, decants, saved & journal', icon: Layers },
-  { id: 'wishlist', label: 'Saved Queue', subtitle: 'Wishlist & boutique testing notes', icon: Bookmark },
-  { id: 'compare', label: 'Compare 3D', subtitle: 'Side-by-side matrix & harmonic layering', icon: Scale },
+  { id: 'home', label: 'Overview', subtitle: 'Live trending, new drops & OG/dupe lineage', icon: Home },
+  { id: 'catalog', label: 'Archive', subtitle: 'Full catalog, sorting & filters', icon: Compass },
+  { id: 'finder', label: 'Finder', subtitle: 'Note and accord matching', icon: Wand2 },
+  { id: 'ask', label: 'Advisor', subtitle: 'Fragrance Q&A and recommendations', icon: Sparkles },
+  { id: 'shelf', label: 'Shelf', subtitle: 'Owned bottles, decants, saved & logs', icon: Layers },
+  { id: 'wishlist', label: 'Wishlist', subtitle: 'Saved fragrances & notes', icon: Bookmark },
+  { id: 'compare', label: 'Compare', subtitle: 'Side-by-side matrix', icon: Scale },
 ];
 
 const QUICK_CATEGORIES: { id: CatalogCategory; label: string }[] = [
   { id: 'trending', label: 'Trending' },
   { id: 'popular', label: 'Popular' },
-  { id: 'og', label: 'OG Blueprints' },
-  { id: 'dupe', label: 'Tracked Dupes' },
+  { id: 'og', label: 'OGs' },
+  { id: 'dupe', label: 'Dupes' },
   { id: 'niche', label: 'Niche' },
   { id: 'designer', label: 'Designer' },
 ];
@@ -57,7 +57,6 @@ export function CommandPalette({
   onSelectCategory,
   catalogBrands = [],
   onSelectBrand,
-  themeMode = 'warm',
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Fragrance[]>([]);
@@ -143,11 +142,6 @@ export function CommandPalette({
         .slice(0, 4)
     : [];
 
-  const symbolSrc =
-    themeMode === 'dark'
-      ? '/assets/aistudio/fragrancelab-symbol-white_28626509.png'
-      : '/assets/aistudio/fragrancelab-symbol-dark_f7682df2.png';
-
   return (
     <AnimatePresence>
       {open && (
@@ -156,46 +150,43 @@ export function CommandPalette({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--backdrop-scrim)] px-4 pt-[11vh] backdrop-blur-[6px]"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/80 px-4 pt-[11vh]"
           onClick={() => onOpenChange(false)}
         >
           <motion.div
             initial={{ opacity: 0, y: 12, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.985 }}
-            transition={{ duration: 0.2, ease: FL_EASE }}
-            className="lg-panel w-full max-w-2xl overflow-hidden rounded-2xl text-[var(--text-primary)]"
+            transition={{ duration: 0.18, ease: FL_EASE }}
+            className="lg-panel w-full max-w-2xl overflow-hidden text-black"
             onClick={(e) => e.stopPropagation()}
           >
-            <Command label="Global fragrance command palette" shouldFilter={false}>
-              <div className="flex items-center gap-3 border-b border-[var(--border-hairline)] px-4 py-3.5">
-                <img
-                  src={symbolSrc}
-                  alt=""
-                  aria-hidden="true"
-                  className="h-5 w-5 shrink-0 object-contain opacity-85"
-                />
+            <Command label="Global fragrance search palette" shouldFilter={false}>
+              <div className="flex items-center gap-3 border-b-4 border-black bg-[#CCFF00] px-4 py-3.5">
+                <Search className="h-4 w-4 shrink-0 text-black" aria-hidden="true" />
                 <Command.Input
                   autoFocus
                   value={query}
                   onValueChange={setQuery}
                   placeholder="Search fragrances, houses, notes, or jump..."
-                  className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  className="w-full bg-transparent font-mono-tabular text-xs font-bold uppercase text-black placeholder:text-[#334155] focus:outline-none sm:text-sm"
                 />
-                <kbd className="hidden rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono-tabular text-[11px] text-[var(--text-secondary)] sm:inline-block">
+                <kbd className="hidden rounded-[4px] border-2 border-black bg-white px-2.5 py-0.5 font-mono-tabular text-[11px] font-bold text-black sm:inline-block">
                   ESC
                 </kbd>
               </div>
 
-              <Command.List className="max-h-[58vh] overflow-y-auto p-2.5 text-sm">
+              <Command.List className="max-h-[58vh] overflow-y-auto p-3 text-sm">
                 {loading && (
-                  <div className="px-3 py-2 text-xs text-[var(--text-secondary)]">Searching…</div>
+                  <div className="px-3 py-2 font-mono-tabular text-xs font-bold uppercase text-[#475569]">
+                    Searching…
+                  </div>
                 )}
 
                 {results.length > 0 && (
                   <Command.Group
                     heading="Matches"
-                    className="mb-2 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.16em] [&_[cmdk-group-heading]]:text-[var(--accent-primary)]"
+                    className="mb-2 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-mono-tabular [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.16em] [&_[cmdk-group-heading]]:text-[#475569]"
                   >
                     {results.map((item) => (
                       <Command.Item
@@ -205,7 +196,7 @@ export function CommandPalette({
                           onSelectFragrance(item);
                           onOpenChange(false);
                         }}
-                        className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors aria-selected:bg-[var(--bg-surface)] hover:bg-[var(--bg-surface)]"
+                        className="flex cursor-pointer items-center justify-between gap-3 rounded-[4px] border-2 border-transparent px-3 py-2 text-left transition-colors aria-selected:border-black aria-selected:bg-[#CCFF00] hover:border-black hover:bg-[#CCFF00]"
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <div className="w-9 shrink-0">
@@ -217,10 +208,10 @@ export function CommandPalette({
                             />
                           </div>
                           <div className="min-w-0">
-                            <p className="truncate font-display text-base font-semibold text-[var(--text-primary)]">
+                            <p className="truncate font-display text-lg uppercase text-black">
                               {item.name}
                             </p>
-                            <p className="truncate text-xs text-[var(--text-secondary)]">
+                            <p className="truncate font-mono-tabular text-[11px] font-bold text-[#475569]">
                               {item.brandName}
                               {item.releaseYear ? ` · ${item.releaseYear}` : ''}
                               {item.classification?.inspiredBy
@@ -230,7 +221,7 @@ export function CommandPalette({
                           </div>
                         </div>
                         {item.ratingValue !== null && (
-                          <span className="shrink-0 font-mono-tabular text-xs text-[var(--accent-primary)]">
+                          <span className="shrink-0 font-mono-tabular text-xs font-bold text-black">
                             {item.ratingValue.toFixed(2)} ★
                           </span>
                         )}
@@ -243,7 +234,7 @@ export function CommandPalette({
                           onSearchCatalog(query.trim());
                           onOpenChange(false);
                         }}
-                        className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[var(--accent-primary)] aria-selected:bg-[var(--bg-surface)] hover:bg-[var(--bg-surface)]"
+                        className="mt-1 flex cursor-pointer items-center gap-2 rounded-[4px] border-2 border-black bg-[#CCFF00] px-3 py-2 font-mono-tabular text-xs font-bold uppercase text-black"
                       >
                         <Search className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Search Archive for “{query.trim()}”</span>
@@ -255,7 +246,7 @@ export function CommandPalette({
                 {matchedBrands.length > 0 && (
                   <Command.Group
                     heading="Houses"
-                    className="mb-2 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.16em] [&_[cmdk-group-heading]]:text-[var(--accent-primary)]"
+                    className="mb-2 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-mono-tabular [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.16em] [&_[cmdk-group-heading]]:text-[#475569]"
                   >
                     {matchedBrands.map((b) => (
                       <Command.Item
@@ -265,10 +256,10 @@ export function CommandPalette({
                           onSelectBrand(b.name);
                           onOpenChange(false);
                         }}
-                        className="flex cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-xs aria-selected:bg-[var(--bg-surface)] hover:bg-[var(--bg-surface)]"
+                        className="flex cursor-pointer items-center justify-between rounded-[4px] px-3 py-2 text-xs font-bold text-black aria-selected:bg-[#CCFF00] hover:bg-[#CCFF00]"
                       >
-                        <span className="font-medium text-[var(--text-primary)]">{b.name}</span>
-                        <span className="font-mono-tabular text-[var(--text-secondary)]">
+                        <span>{b.name}</span>
+                        <span className="font-mono-tabular text-[#475569]">
                           {b.count.toLocaleString()}
                         </span>
                       </Command.Item>
@@ -278,8 +269,8 @@ export function CommandPalette({
 
                 {!qLower && onSelectCategory && (
                   <Command.Group
-                    heading="Collections &amp; Lineage"
-                    className="mb-2 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.16em] [&_[cmdk-group-heading]]:text-[var(--text-muted)]"
+                    heading="Categories"
+                    className="mb-2 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-mono-tabular [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.16em] [&_[cmdk-group-heading]]:text-[#475569]"
                   >
                     <div className="flex flex-wrap gap-1.5 px-2.5 py-1">
                       {QUICK_CATEGORIES.map((cat) => (
@@ -290,9 +281,9 @@ export function CommandPalette({
                             onSelectCategory(cat.id);
                             onOpenChange(false);
                           }}
-                          className="lg-pill lg-pill-idle inline-flex items-center gap-1 px-3 py-1 text-xs font-medium"
+                          className="lg-pill lg-pill-idle inline-flex items-center gap-1 px-3 py-1 text-xs"
                         >
-                          <Flame className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+                          <Flame className="h-3 w-3" aria-hidden="true" />
                           <span>{cat.label}</span>
                         </button>
                       ))}
@@ -303,7 +294,7 @@ export function CommandPalette({
                 {filteredDestinations.length > 0 && (
                   <Command.Group
                     heading="Navigate"
-                    className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.16em] [&_[cmdk-group-heading]]:text-[var(--text-muted)]"
+                    className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-mono-tabular [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.16em] [&_[cmdk-group-heading]]:text-[#475569]"
                   >
                     {filteredDestinations.map((dest) => {
                       const Icon = dest.icon;
@@ -315,12 +306,14 @@ export function CommandPalette({
                             onNavigate(dest.id);
                             onOpenChange(false);
                           }}
-                          className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 aria-selected:bg-[var(--bg-surface)] hover:bg-[var(--bg-surface)]"
+                          className="flex cursor-pointer items-center gap-3 rounded-[4px] border-2 border-transparent px-3 py-2.5 aria-selected:border-black aria-selected:bg-[#CCFF00] hover:border-black hover:bg-[#CCFF00]"
                         >
-                          <Icon className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                          <Icon className="h-4 w-4 shrink-0 text-black" aria-hidden="true" />
                           <div className="min-w-0">
-                            <p className="text-sm font-medium text-[var(--text-primary)]">{dest.label}</p>
-                            <p className="truncate text-xs text-[var(--text-secondary)]">{dest.subtitle}</p>
+                            <p className="font-mono-tabular text-xs font-bold uppercase text-black">
+                              {dest.label}
+                            </p>
+                            <p className="truncate text-xs text-[#475569]">{dest.subtitle}</p>
                           </div>
                         </Command.Item>
                       );
@@ -332,7 +325,7 @@ export function CommandPalette({
                   results.length === 0 &&
                   matchedBrands.length === 0 &&
                   filteredDestinations.length === 0 && (
-                    <div className="px-4 py-8 text-center text-xs text-[var(--text-secondary)]">
+                    <div className="px-4 py-8 text-center text-xs font-bold text-[#475569]">
                       No matches found.
                     </div>
                   )}

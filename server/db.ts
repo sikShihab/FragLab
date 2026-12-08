@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import pg from 'pg';
+import type pg from 'pg';
+import { createConfiguredPool, withPgRetry } from './pg-retry.js';
 import {
   enrichFragranceClassification,
   getKnownDesignerHouseNames,
@@ -23,17 +24,31 @@ import type {
   ScentoPortrait,
 } from './types.js';
 
-const { Pool } = pg;
-
 let pgPool: pg.Pool | null = null;
 let supabaseServer: SupabaseClient | null = null;
 let sqliteDb: DatabaseSync | null = null;
+let localCatalogIndexing = false;
 let facetsCache: { data: CatalogFacets; expiresAt: number } | null = null;
 let sectionsCache: { data: DiscoverSectionsResponse; expiresAt: number } | null = null;
+
+export function setLocalCatalogIndexing(active: boolean): void {
+  localCatalogIndexing = active;
+  if (!active) {
+    invalidateCatalogCaches();
+  }
+}
 
 export function invalidateCatalogCaches(): void {
   facetsCache = null;
   sectionsCache = null;
+  if (sqliteDb) {
+    try {
+      sqliteDb.close();
+    } catch {
+      // ignore close error
+    }
+    sqliteDb = null;
+  }
   invalidateIntelCaches();
 }
 
@@ -54,19 +69,78 @@ export function getProvider(): 'postgres' | 'supabase' | 'sqlite' | 'none' {
 function getPool(): pg.Pool | null {
   if (!process.env.DATABASE_URL) return null;
   if (!pgPool) {
-    const conn = process.env.DATABASE_URL;
-    pgPool = new Pool({
-      connectionString: conn,
-      max: 10,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 8000,
-      ssl:
-        conn.includes('localhost') || conn.includes('127.0.0.1')
-          ? false
-          : { rejectUnauthorized: false },
-    });
+    pgPool = createConfiguredPool(process.env.DATABASE_URL, 10, 'catalog');
   }
   return pgPool;
+}
+
+async function queryPg<R extends pg.QueryResultRow = pg.QueryResultRow>(
+  sql: string,
+  values?: unknown[],
+  label = 'catalog-query'
+): Promise<pg.QueryResult<R>> {
+  const pool = getPool();
+  if (!pool) {
+    throw new Error('PostgreSQL connection pool is not configured.');
+  }
+  return withPgRetry(() => pool.query<R>(sql, values), { label });
+}
+
+export async function verifyDatabaseStartup(options?: {
+  retries?: number;
+  baseDelayMs?: number;
+}): Promise<{
+  provider: 'postgres' | 'supabase' | 'sqlite' | 'none';
+  ok: boolean;
+  latencyMs: number;
+  error?: string;
+}> {
+  const provider = getProvider();
+  const startedAt = Date.now();
+  const retries = options?.retries ?? 4;
+  const baseDelayMs = options?.baseDelayMs ?? 350;
+
+  if (provider === 'postgres') {
+    try {
+      const pool = getPool()!;
+      await withPgRetry(() => pool.query('SELECT 1'), {
+        retries,
+        baseDelayMs,
+        label: 'startup-ping',
+      });
+      const latencyMs = Date.now() - startedAt;
+      console.log(`[db:startup] PostgreSQL connection pool verified in ${latencyMs}ms.`);
+      return { provider, ok: true, latencyMs };
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      console.error(`[db:startup] PostgreSQL startup verification failed after retries:`, error);
+      return { provider, ok: false, latencyMs: Date.now() - startedAt, error };
+    }
+  }
+
+  if (provider === 'sqlite') {
+    for (let attempt = 0; attempt <= 2; attempt++) {
+      try {
+        const db = getSqliteDb();
+        if (db) {
+          db.prepare('SELECT 1').get();
+        }
+        const latencyMs = Date.now() - startedAt;
+        console.log(`[db:startup] SQLite catalog verified in ${latencyMs}ms.`);
+        return { provider, ok: true, latencyMs };
+      } catch (err) {
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+          continue;
+        }
+        const error = err instanceof Error ? err.message : String(err);
+        console.warn(`[db:startup] SQLite verification warning:`, error);
+        return { provider, ok: false, latencyMs: Date.now() - startedAt, error };
+      }
+    }
+  }
+
+  return { provider, ok: provider !== 'none', latencyMs: Date.now() - startedAt };
 }
 
 function getSupabase(): SupabaseClient | null {
@@ -85,6 +159,7 @@ function getSqliteDb(): DatabaseSync | null {
   if (!fs.existsSync(SQLITE_DB_PATH)) return null;
   if (!sqliteDb) {
     sqliteDb = new DatabaseSync(SQLITE_DB_PATH, { readOnly: true });
+    sqliteDb.exec('PRAGMA busy_timeout = 5000;');
   }
   return sqliteDb;
 }
@@ -232,6 +307,23 @@ export async function getCatalogStatus(): Promise<CatalogStatus> {
   }
 
   if (provider === 'sqlite') {
+    if (localCatalogIndexing) {
+      return {
+        configured: true,
+        connected: true,
+        schemaReady: false,
+        ready: false,
+        status: 'catalog_empty',
+        message: 'Indexing fragrance catalog into local SQLite database...',
+        provider: 'sqlite',
+        totalFragrances: 0,
+        totalBrands: 0,
+        totalImageReferences: 0,
+        allowDevReferenceImages,
+        lastImportRun: null,
+      };
+    }
+
     const db = getSqliteDb();
     if (!db) {
       return {
@@ -318,13 +410,14 @@ export async function getCatalogStatus(): Promise<CatalogStatus> {
   }
 
   if (provider === 'postgres') {
-    const pool = getPool()!;
     try {
-      const tableCheck = await pool.query<{ exists: boolean }>(
+      const tableCheck = await queryPg<{ exists: boolean }>(
         `SELECT EXISTS (
            SELECT 1 FROM information_schema.tables
            WHERE table_schema = 'public' AND table_name = 'fragrances'
-         ) AS exists`
+         ) AS exists`,
+        undefined,
+        'status-schema-check'
       );
       if (!tableCheck.rows[0]?.exists) {
         return {
@@ -345,18 +438,22 @@ export async function getCatalogStatus(): Promise<CatalogStatus> {
       }
 
       const [countsRes, runRes] = await Promise.all([
-        pool.query<{ fragrances_cnt: number; brands_cnt: number; images_cnt: number }>(
+        queryPg<{ fragrances_cnt: number; brands_cnt: number; images_cnt: number }>(
           `SELECT
              (SELECT COUNT(*)::int FROM fragrances) AS fragrances_cnt,
              (SELECT COUNT(*)::int FROM brands) AS brands_cnt,
-             (SELECT COUNT(*)::int FROM fragrance_images) AS images_cnt`
+             (SELECT COUNT(*)::int FROM fragrance_images) AS images_cnt`,
+          undefined,
+          'status-counts'
         ),
-        pool.query(
+        queryPg(
           `SELECT id, completed_at, source_files, source_rows, imported_fragrances, updated_records,
                   skipped_rows, duplicate_ids, invalid_urls, image_references, status
            FROM catalog_import_runs
            ORDER BY id DESC
-           LIMIT 1`
+           LIMIT 1`,
+          undefined,
+          'status-last-run'
         ),
       ]);
 
@@ -506,6 +603,7 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
   const provider = getProvider();
 
   if (provider === 'sqlite') {
+    if (localCatalogIndexing) return empty;
     const db = getSqliteDb()!;
     const conditions: string[] = [];
     const values: (string | number)[] = [];
@@ -600,7 +698,7 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
 
       if (params.category === 'trending') {
         conditions.push(
-          `(f.release_year >= 2024 OR lower(f.source_datasets_json) LIKE '%official_house_feed%' OR lower(f.source_datasets_json) LIKE '%launch_rss%' OR lower(f.source_datasets_json) LIKE '%trending_snapshot%')`
+          `((f.release_year >= 2022 AND f.rating_count >= 50) OR f.release_year >= 2024 OR lower(f.source_datasets_json) LIKE '%official_house_feed%' OR lower(f.source_datasets_json) LIKE '%launch_rss%' OR lower(f.source_datasets_json) LIKE '%trending_snapshot%')`
         );
       } else if (params.category === 'popular') {
         conditions.push(`f.rating_count >= 3000`);
@@ -637,7 +735,7 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
     switch (params.sort) {
       case 'trending':
         orderBy =
-          '(CASE WHEN COALESCE(f.release_year, 0) >= 2025 THEN 4500 WHEN COALESCE(f.release_year, 0) = 2024 THEN 2200 ELSE 0 END) + f.rating_count + (COALESCE(f.rating_value, 3.8) * 160) DESC, f.rating_count DESC, f.name ASC';
+          '(CASE WHEN COALESCE(f.release_year, 0) >= 2024 AND f.rating_count >= 50 THEN 4000 WHEN COALESCE(f.release_year, 0) >= 2022 AND f.rating_count >= 400 THEN 2800 WHEN COALESCE(f.release_year, 0) >= 2025 THEN 900 ELSE 0 END) + f.rating_count + (COALESCE(f.rating_value, 3.8) * 160) DESC, f.rating_count DESC, f.name ASC';
         break;
       case 'rating_desc':
         orderBy =
@@ -796,13 +894,49 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
       );
     }
 
+    if (params.category && params.category !== 'all') {
+      const dupeBrands = getKnownDupeHouseNames();
+      const nicheBrands = getKnownNicheHouseNames();
+      const designerBrands = getKnownDesignerHouseNames();
+      const { ogIds, dupeIds } = getMappedLineageIds();
+      const normBrandExpr = `lower(replace(replace(f.brand_name, '''', ' '), '&', ' and '))`;
+
+      if (params.category === 'trending') {
+        conditions.push(
+          `((f.release_year >= 2022 AND f.rating_count >= 50) OR f.release_year >= 2024 OR 'official_house_feed' = ANY(f.source_datasets) OR 'launch_rss' = ANY(f.source_datasets) OR 'trending_snapshot' = ANY(f.source_datasets))`
+        );
+      } else if (params.category === 'popular') {
+        conditions.push(`f.rating_count >= 3000`);
+      } else if (params.category === 'og') {
+        conditions.push(
+          `(f.id = ANY($${idx}::text[]) OR (f.rating_count >= 7500 AND NOT (${normBrandExpr} = ANY($${idx + 1}::text[]))))`
+        );
+        values.push(ogIds, dupeBrands);
+        idx += 2;
+      } else if (params.category === 'dupe') {
+        conditions.push(
+          `(f.id = ANY($${idx}::text[]) OR ${normBrandExpr} = ANY($${idx + 1}::text[]) OR f.country IN ('UAE', 'United Arab Emirates'))`
+        );
+        values.push(dupeIds, dupeBrands);
+        idx += 2;
+      } else if (params.category === 'niche') {
+        conditions.push(`${normBrandExpr} = ANY($${idx}::text[])`);
+        values.push(nicheBrands);
+        idx += 1;
+      } else if (params.category === 'designer') {
+        conditions.push(`${normBrandExpr} = ANY($${idx}::text[])`);
+        values.push(designerBrands);
+        idx += 1;
+      }
+    }
+
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
     let orderBy = 'f.rating_count DESC, f.rating_value DESC NULLS LAST, f.name ASC';
     switch (params.sort) {
       case 'trending':
         orderBy =
-          '(CASE WHEN COALESCE(f.release_year, 0) >= 2025 THEN 4500 WHEN COALESCE(f.release_year, 0) = 2024 THEN 2200 ELSE 0 END) + f.rating_count + (COALESCE(f.rating_value, 3.8) * 160) DESC, f.rating_count DESC, f.name ASC';
+          '(CASE WHEN COALESCE(f.release_year, 0) >= 2024 AND f.rating_count >= 50 THEN 4000 WHEN COALESCE(f.release_year, 0) >= 2022 AND f.rating_count >= 400 THEN 2800 WHEN COALESCE(f.release_year, 0) >= 2025 THEN 900 ELSE 0 END) + f.rating_count + (COALESCE(f.rating_value, 3.8) * 160) DESC, f.rating_count DESC, f.name ASC';
         break;
       case 'rating_desc':
         orderBy =
@@ -854,8 +988,8 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
     `;
 
     const [countRes, rowsRes] = await Promise.all([
-      pool.query<{ total: number }>(countQuery, values),
-      pool.query(dataQuery, [...values, pageSize, offset]),
+      queryPg<{ total: number }>(countQuery, values, 'catalog-count'),
+      queryPg(dataQuery, [...values, pageSize, offset], 'catalog-page'),
     ]);
 
     const total = countRes.rows[0]?.total ?? 0;
@@ -883,7 +1017,17 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
   if (params.country && params.country.trim()) query = query.ilike('country', params.country.trim());
   if (params.gender && params.gender !== 'all') query = query.ilike('gender', params.gender.trim());
   if (params.accord && params.accord.trim()) query = query.contains('main_accords', [params.accord.trim()]);
-  if (params.note && params.note.trim()) query = query.contains('all_notes', [params.note.trim()]);
+  const sbNotes = Array.from(
+    new Set(
+      [
+        ...(Array.isArray(params.notes) ? params.notes : []),
+        ...(params.note ? [params.note] : []),
+      ]
+        .map((n) => n.trim())
+        .filter(Boolean)
+    )
+  );
+  if (sbNotes.length > 0) query = query.contains('all_notes', sbNotes);
   if (typeof params.yearMin === 'number') query = query.gte('release_year', params.yearMin);
   if (typeof params.yearMax === 'number') query = query.lte('release_year', params.yearMax);
   if (typeof params.minRating === 'number' && params.minRating > 0) {
@@ -893,7 +1037,22 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
     query = query.gte('rating_count', params.minVotes);
   }
 
+  if (params.category && params.category !== 'all') {
+    if (params.category === 'trending') {
+      query = query.gte('release_year', 2024);
+    } else if (params.category === 'popular') {
+      query = query.gte('rating_count', 3000);
+    } else if (params.category === 'og') {
+      query = query.gte('rating_count', 7500);
+    } else if (params.category === 'dupe') {
+      query = query.in('country', ['UAE', 'United Arab Emirates']);
+    }
+  }
+
   switch (params.sort) {
+    case 'trending':
+      query = query.order('release_year', { ascending: false, nullsFirst: false }).order('rating_count', { ascending: false });
+      break;
     case 'rating_desc':
       query = query.order('rating_value', { ascending: false, nullsFirst: false });
       break;
@@ -936,15 +1095,17 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
 
   const items = data.map((row) => {
     const img = imageMap.get(String(row.id));
-    return mapPgRowToFragrance({
-      ...row,
-      image_id: img?.id,
-      image_url: img?.image_url,
-      image_source_type: img?.source_type,
-      image_license_status: img?.license_status,
-      image_is_dev_only: img?.is_dev_only,
-      image_attribution: img?.attribution,
-    });
+    return enrichFragranceClassification(
+      mapPgRowToFragrance({
+        ...row,
+        image_id: img?.id,
+        image_url: img?.image_url,
+        image_source_type: img?.source_type,
+        image_license_status: img?.license_status,
+        image_is_dev_only: img?.is_dev_only,
+        image_attribution: img?.attribution,
+      })
+    );
   });
 
   const total = count ?? items.length;
@@ -1072,37 +1233,50 @@ export async function getCatalogFacets(): Promise<CatalogFacets> {
   }
 
   if (provider !== 'postgres') return empty;
-  const pool = getPool()!;
 
   try {
     const [brandsRes, perfumersRes, countriesRes, gendersRes, accordsRes, notesRes, yearsRes] =
       await Promise.all([
-        pool.query<{ name: string; count: number }>(
-          `SELECT name, fragrance_count AS count FROM brands WHERE fragrance_count > 0 ORDER BY fragrance_count DESC, name ASC LIMIT 250`
+        queryPg<{ name: string; count: number }>(
+          `SELECT name, fragrance_count AS count FROM brands WHERE fragrance_count > 0 ORDER BY fragrance_count DESC, name ASC LIMIT 250`,
+          undefined,
+          'facets-brands'
         ),
-        pool.query<{ name: string; count: number }>(
+        queryPg<{ name: string; count: number }>(
           `SELECT p AS name, COUNT(*)::int AS count
            FROM (SELECT unnest(perfumers) AS p FROM fragrances LIMIT 50000) sub
-           GROUP BY 1 ORDER BY 2 DESC LIMIT 200`
+           GROUP BY 1 ORDER BY 2 DESC LIMIT 200`,
+          undefined,
+          'facets-perfumers'
         ),
-        pool.query<{ name: string; count: number }>(
-          `SELECT country AS name, COUNT(*)::int AS count FROM fragrances WHERE country IS NOT NULL AND country <> '' GROUP BY 1 ORDER BY 2 DESC`
+        queryPg<{ name: string; count: number }>(
+          `SELECT country AS name, COUNT(*)::int AS count FROM fragrances WHERE country IS NOT NULL AND country <> '' GROUP BY 1 ORDER BY 2 DESC`,
+          undefined,
+          'facets-countries'
         ),
-        pool.query<{ name: string; count: number }>(
-          `SELECT lower(coalesce(gender, 'unisex')) AS name, COUNT(*)::int AS count FROM fragrances GROUP BY 1 ORDER BY 2 DESC`
+        queryPg<{ name: string; count: number }>(
+          `SELECT lower(coalesce(gender, 'unisex')) AS name, COUNT(*)::int AS count FROM fragrances GROUP BY 1 ORDER BY 2 DESC`,
+          undefined,
+          'facets-genders'
         ),
-        pool.query<{ name: string; count: number }>(
+        queryPg<{ name: string; count: number }>(
           `SELECT lower(a) AS name, COUNT(*)::int AS count
            FROM (SELECT unnest(main_accords) AS a FROM fragrances LIMIT 50000) sub
-           GROUP BY 1 ORDER BY 2 DESC LIMIT 60`
+           GROUP BY 1 ORDER BY 2 DESC LIMIT 60`,
+          undefined,
+          'facets-accords'
         ),
-        pool.query<{ name: string; count: number }>(
+        queryPg<{ name: string; count: number }>(
           `SELECT n AS name, COUNT(*)::int AS count
            FROM (SELECT unnest(all_notes) AS n FROM fragrances LIMIT 50000) sub
-           GROUP BY 1 ORDER BY 2 DESC LIMIT 150`
+           GROUP BY 1 ORDER BY 2 DESC LIMIT 150`,
+          undefined,
+          'facets-notes'
         ),
-        pool.query<{ min_year: number | null; max_year: number | null }>(
-          `SELECT MIN(release_year) AS min_year, MAX(release_year) AS max_year FROM fragrances WHERE release_year IS NOT NULL`
+        queryPg<{ min_year: number | null; max_year: number | null }>(
+          `SELECT MIN(release_year) AS min_year, MAX(release_year) AS max_year FROM fragrances WHERE release_year IS NOT NULL`,
+          undefined,
+          'facets-years'
         ),
       ]);
 
@@ -1201,12 +1375,11 @@ export async function getFragranceDetailById(idOrExternalId: string): Promise<{
   }
 
   if (provider === 'postgres') {
-    const pool = getPool()!;
     const imageEligibility = allowDevImages
       ? `(img.license_status = 'permitted' OR img.is_dev_only = true)`
       : `img.license_status = 'permitted'`;
 
-    const res = await pool.query(
+    const res = await queryPg(
       `SELECT
          f.id, f.external_id, f.source_url, f.slug, f.name, f.brand_id, f.brand_name,
          f.country, f.gender, f.release_year, f.rating_value, f.rating_count,
@@ -1228,15 +1401,16 @@ export async function getFragranceDetailById(idOrExternalId: string): Promise<{
        ) img ON true
        WHERE f.id = $1 OR ($2::bigint IS NOT NULL AND f.external_id = $2)
        LIMIT 1`,
-      [trimmed, numericId]
+      [trimmed, numericId],
+      'detail-by-id'
     );
 
     if (res.rows.length === 0) return { fragrance: null, similar: [] };
-    const fragrance = mapPgRowToFragrance(res.rows[0]);
+    const fragrance = enrichFragranceClassification(mapPgRowToFragrance(res.rows[0]));
 
     let similar: FragranceSummary[] = [];
     if (fragrance.mainAccords.length > 0) {
-      const simRes = await pool.query(
+      const simRes = await queryPg(
         `SELECT
            f.id, f.external_id, f.source_url, f.slug, f.name, f.brand_id, f.brand_name,
            f.country, f.gender, f.release_year, f.rating_value, f.rating_count,
@@ -1259,9 +1433,10 @@ export async function getFragranceDetailById(idOrExternalId: string): Promise<{
          WHERE f.id <> $1 AND f.main_accords && $2::text[]
          ORDER BY f.rating_count DESC, f.rating_value DESC NULLS LAST
          LIMIT 4`,
-        [fragrance.id, fragrance.mainAccords.slice(0, 3)]
+        [fragrance.id, fragrance.mainAccords.slice(0, 3)],
+        'detail-similar'
       );
-      similar = simRes.rows.map(mapPgRowToFragrance);
+      similar = simRes.rows.map(mapPgRowToFragrance).map(enrichFragranceClassification);
     }
 
     return { fragrance, similar };
@@ -1310,11 +1485,10 @@ export async function getFragrancesByIds(rawIds: string[]): Promise<FragranceSum
   }
 
   if (provider === 'postgres') {
-    const pool = getPool()!;
     const imageEligibility = allowDevImages
       ? `(img.license_status = 'permitted' OR img.is_dev_only = true)`
       : `img.license_status = 'permitted'`;
-    const res = await pool.query(
+    const res = await queryPg(
       `SELECT
          f.id, f.external_id, f.source_url, f.slug, f.name, f.brand_id, f.brand_name,
          f.country, f.gender, f.release_year, f.rating_value, f.rating_count,
@@ -1335,9 +1509,10 @@ export async function getFragrancesByIds(rawIds: string[]): Promise<FragranceSum
          LIMIT 1
        ) img ON true
        WHERE f.id = ANY($1::text[])`,
-      [ids]
+      [ids],
+      'batch-by-ids'
     );
-    return res.rows.map(mapPgRowToFragrance);
+    return res.rows.map(mapPgRowToFragrance).map(enrichFragranceClassification);
   }
 
   const supabase = getSupabase()!;
@@ -1406,7 +1581,12 @@ export async function getDiscoverSections(): Promise<DiscoverSectionsResponse> {
     niche,
     designer,
   };
-  sectionsCache = { data, expiresAt: Date.now() + 5 * 60 * 1000 };
+  if (
+    !localCatalogIndexing &&
+    (trending.length > 0 || popular.length > 0 || niche.length > 0 || designer.length > 0)
+  ) {
+    sectionsCache = { data, expiresAt: Date.now() + 5 * 60 * 1000 };
+  }
   return data;
 }
 

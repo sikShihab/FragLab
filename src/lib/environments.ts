@@ -12,47 +12,47 @@ export interface EnvironmentConfig {
   footerClass: string;
 }
 
-export const FL_EASE: [number, number, number, number] = [0.25, 0.8, 0.25, 1];
-export const FL_SPRING = { type: 'spring' as const, stiffness: 360, damping: 34 };
-export const FL_VIEWPORT_ONCE = { once: true, amount: 0.16 } as const;
+export const FL_EASE: [number, number, number, number] = [0.2, 0.8, 0.2, 1];
+export const FL_SPRING = { type: 'spring' as const, stiffness: 420, damping: 32 };
+export const FL_VIEWPORT_ONCE = { once: true, amount: 0.12 } as const;
 
-const ADAPTIVE_ENVIRONMENT: Omit<EnvironmentConfig, 'key' | 'label' | 'tagline'> = {
-  isDark: false,
-  shellClass: 'bg-[var(--bg-canvas)] text-[var(--text-primary)]',
-  headerClass: 'border-[var(--border-hairline)] bg-[var(--header-bg)] text-[var(--text-primary)]',
-  footerClass: 'border-[var(--border-hairline)] bg-[var(--footer-bg)] text-[var(--text-secondary)]',
+const DISRUPTOR_ENVIRONMENT: Omit<EnvironmentConfig, 'key' | 'label' | 'tagline'> = {
+  isDark: true,
+  shellClass: 'bg-[#121212] text-white',
+  headerClass: 'border-b-4 border-black bg-white text-black',
+  footerClass: 'border-t-8 border-black bg-black text-white',
 };
 
 export const ENVIRONMENTS: Record<EnvironmentKey, EnvironmentConfig> = {
   discover: {
     key: 'discover',
     label: 'Archive',
-    tagline: 'Editorial Archive & Scent Discovery',
-    ...ADAPTIVE_ENVIRONMENT,
+    tagline: 'Fragrance Archive & Discovery',
+    ...DISRUPTOR_ENVIRONMENT,
   },
   my_world: {
     key: 'my_world',
-    label: 'My Shelf',
-    tagline: 'Curated Wardrobe & Wear Notes',
-    ...ADAPTIVE_ENVIRONMENT,
+    label: 'Shelf',
+    tagline: 'Wardrobe & Wear Logs',
+    ...DISRUPTOR_ENVIRONMENT,
   },
   intelligence: {
     key: 'intelligence',
-    label: 'Comparison',
-    tagline: 'Side-by-Side Specs & Accord Balance',
-    ...ADAPTIVE_ENVIRONMENT,
+    label: 'Compare',
+    tagline: 'Side-by-Side Comparison & Accord Balance',
+    ...DISRUPTOR_ENVIRONMENT,
   },
   concierge: {
     key: 'concierge',
-    label: 'Consultation',
-    tagline: 'Perfumer Archivist & Scent Finder',
-    ...ADAPTIVE_ENVIRONMENT,
+    label: 'Advisor',
+    tagline: 'Olfactory Advisor & Finder',
+    ...DISRUPTOR_ENVIRONMENT,
   },
   account: {
     key: 'account',
-    label: 'Account',
-    tagline: 'Preferences & Archive Sync',
-    ...ADAPTIVE_ENVIRONMENT,
+    label: 'Profile',
+    tagline: 'Preferences & Wardrobe',
+    ...DISRUPTOR_ENVIRONMENT,
   },
 };
 
@@ -78,6 +78,7 @@ export function getEnvironmentForView(view: AppView): EnvironmentConfig {
     case 'finder':
       return ENVIRONMENTS.concierge;
     case 'account':
+    case 'login':
       return ENVIRONMENTS.account;
   }
 }
@@ -99,24 +100,17 @@ export const ALL_APP_VIEWS: AppView[] = [
   'ask',
   'finder',
   'account',
+  'login',
 ];
 
 export const THEME_STORAGE_KEY = 'fragrancelab_theme_mode';
 
-export function applyThemeMode(mode: ThemeMode): void {
+export function applyThemeMode(_mode: ThemeMode): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.classList.remove('dark', 'theme-light');
-  if (mode === 'dark') {
-    root.classList.add('dark');
-  } else if (mode === 'light') {
-    root.classList.add('theme-light');
-  }
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute(
-      'content',
-      mode === 'dark' ? '#0C0E12' : mode === 'light' ? '#F2F4F7' : '#F4EFE4'
-    );
+    metaTheme.setAttribute('content', '#121212');
   }
 }

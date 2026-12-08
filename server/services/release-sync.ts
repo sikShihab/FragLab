@@ -9,15 +9,24 @@ import type { ScentoPortrait } from '../types.js';
 const SQLITE_DB_PATH = path.resolve(process.cwd(), 'data', 'fragrancelab.db');
 const AUTO_SYNC_INTERVAL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const AUTO_SYNC_SOURCE_TAG = 'auto-release-sync';
+const SYNC_OVERALL_TIMEOUT_MS = 45_000;
+const GEMINI_GROUNDING_TIMEOUT_MS = 18_000;
+
+export interface SyncSourceError {
+  source: string;
+  message: string;
+}
 
 export interface SyncRunResult {
   startedAt: string;
   completedAt: string;
+  durationMs: number;
   mode: string;
   imported: number;
   enriched: number;
   imagesAdded: number;
   checkedSources: string[];
+  sourceErrors: SyncSourceError[];
   addedSamples: { name: string; brandName: string; releaseYear: number | null }[];
   totalFragrances: number;
   totalBrands: number;
@@ -28,6 +37,8 @@ export interface SyncStatusResponse {
   intervalHours: number;
   running: boolean;
   lastSyncAt: string | null;
+  lastAttemptAt: string | null;
+  lastError: string | null;
   lastResult: SyncRunResult | null;
   recent2025PlusCount: number;
 }
@@ -170,9 +181,44 @@ const KNOWN_ACCORD_MAP: Array<[string, string[]]> = [
 
 let activeSyncPromise: Promise<SyncRunResult> | null = null;
 let lastResult: SyncRunResult | null = null;
+let lastError: string | null = null;
+let lastAttemptAt: string | null = null;
 let lastAutoRefreshAttemptAt = 0;
 let autoSyncTimer: ReturnType<typeof setInterval> | null = null;
 const BROWSER_REFRESH_COOLDOWN_MS = 90 * 1000;
+
+function formatErrorMessage(err: unknown): string {
+  if (err instanceof Error) {
+    const cause = (err as { cause?: { code?: string; message?: string } }).cause;
+    if (cause?.code) return `${err.message} (${cause.code})`;
+    return err.message;
+  }
+  return String(err);
+}
+
+function getSourceLabel(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url.slice(0, 60);
+  }
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 function normalizeKey(value: string): string {
   return String(value || '')
@@ -204,6 +250,16 @@ function deterministicNegativeId(seed: string): number {
   }
   const unsigned = hash >>> 0 || 1;
   return -unsigned;
+}
+
+function isSafeHttpUrl(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 function safeJsonParse<T>(raw: unknown, fallback: T): T {
@@ -397,7 +453,12 @@ function unionCaseInsensitive(a: string[], b: string[]): string[] {
   return Array.from(byLower.values());
 }
 
-async function fetchJsonSafe<T>(url: string, timeoutMs = 8000): Promise<T | null> {
+async function fetchJsonSafe<T>(
+  url: string,
+  timeoutMs = 8000,
+  errors?: SyncSourceError[]
+): Promise<T | null> {
+  const source = getSourceLabel(url);
   try {
     const res = await fetch(url, {
       headers: {
@@ -406,14 +467,27 @@ async function fetchJsonSafe<T>(url: string, timeoutMs = 8000): Promise<T | null
       },
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const msg = `HTTP ${res.status} ${res.statusText || ''}`.trim();
+      console.warn(`[release-sync] JSON fetch skipped for ${source}: ${msg}`);
+      errors?.push({ source, message: msg });
+      return null;
+    }
     return (await res.json()) as T;
-  } catch {
+  } catch (err) {
+    const msg = formatErrorMessage(err);
+    console.warn(`[release-sync] JSON fetch failed for ${source}: ${msg}`);
+    errors?.push({ source, message: msg });
     return null;
   }
 }
 
-async function fetchTextSafe(url: string, timeoutMs = 8000): Promise<string | null> {
+async function fetchTextSafe(
+  url: string,
+  timeoutMs = 8000,
+  errors?: SyncSourceError[]
+): Promise<string | null> {
+  const source = getSourceLabel(url);
   try {
     const res = await fetch(url, {
       headers: {
@@ -421,9 +495,17 @@ async function fetchTextSafe(url: string, timeoutMs = 8000): Promise<string | nu
       },
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const msg = `HTTP ${res.status} ${res.statusText || ''}`.trim();
+      console.warn(`[release-sync] Text fetch skipped for ${source}: ${msg}`);
+      errors?.push({ source, message: msg });
+      return null;
+    }
     return await res.text();
-  } catch {
+  } catch (err) {
+    const msg = formatErrorMessage(err);
+    console.warn(`[release-sync] Text fetch failed for ${source}: ${msg}`);
+    errors?.push({ source, message: msg });
     return null;
   }
 }
@@ -450,7 +532,10 @@ interface CandidateRelease {
   scentoPortrait?: ScentoPortrait | null;
 }
 
-async function collectHouseFeedCandidates(specificQuery?: string): Promise<{
+async function collectHouseFeedCandidates(
+  specificQuery?: string,
+  errors?: SyncSourceError[]
+): Promise<{
   candidates: CandidateRelease[];
   sources: string[];
 }> {
@@ -471,11 +556,12 @@ async function collectHouseFeedCandidates(specificQuery?: string): Promise<{
   const CONCURRENCY = 5;
   for (let i = 0; i < feedsToFetch.length; i += CONCURRENCY) {
     const batch = feedsToFetch.slice(i, i + CONCURRENCY);
-    await Promise.all(
+    await Promise.allSettled(
       batch.map(async (feed) => {
         const data = await fetchJsonSafe<{ products?: Array<Record<string, unknown>> }>(
           `${feed.storeUrl}?limit=250`,
-          8000
+          8000,
+          errors
         );
         if (!data || !Array.isArray(data.products) || data.products.length === 0) return;
         sources.push(new URL(feed.storeUrl).hostname);
@@ -510,7 +596,7 @@ async function collectHouseFeedCandidates(specificQuery?: string): Promise<{
               : null);
 
           const images = Array.isArray(p.images) ? (p.images as Array<{ src?: string }>) : [];
-          const imageUrl = images[0]?.src && /^https?:\/\//i.test(images[0].src) ? images[0].src : null;
+          const imageUrl = isSafeHttpUrl(images[0]?.src) ? images[0]!.src!.trim() : null;
 
           candidates.push({
             sourceUrl: `${storeOrigin}/products/${handle}`,
@@ -541,7 +627,8 @@ async function collectHouseFeedCandidates(specificQuery?: string): Promise<{
 async function collectScentoDeltaCandidates(
   existingSlugs: Set<string>,
   existingKeys: Set<string>,
-  specificQuery?: string
+  specificQuery?: string,
+  errors?: SyncSourceError[]
 ): Promise<{ candidates: CandidateRelease[]; sources: string[] }> {
   const candidates: CandidateRelease[] = [];
   const sources: string[] = [];
@@ -550,7 +637,11 @@ async function collectScentoDeltaCandidates(
   if (specificQuery && specificQuery.trim().length >= 2) {
     const searchRes = await fetchJsonSafe<{
       detail?: { matches?: Array<{ kind?: string; name?: string; house?: string; page?: string }> };
-    }>(`https://www.scento.com/api/perfume/v1/perfumes?q=${encodeURIComponent(specificQuery.trim())}`);
+    }>(
+      `https://www.scento.com/api/perfume/v1/perfumes?q=${encodeURIComponent(specificQuery.trim())}`,
+      8000,
+      errors
+    );
     if (searchRes?.detail?.matches) {
       sources.push('scento-search');
       for (const m of searchRes.detail.matches) {
@@ -562,8 +653,8 @@ async function collectScentoDeltaCandidates(
     }
   } else {
     const [recentXml, dbXml] = await Promise.all([
-      fetchTextSafe('https://www.scento.com/sitemap/recent.xml', 10000),
-      fetchTextSafe('https://www.scento.com/sitemap/perfume-database.xml', 10000),
+      fetchTextSafe('https://www.scento.com/sitemap/recent.xml', 10000, errors),
+      fetchTextSafe('https://www.scento.com/sitemap/perfume-database.xml', 10000, errors),
     ]);
     if (recentXml) {
       sources.push('scento-recent-sitemap');
@@ -594,17 +685,20 @@ async function collectScentoDeltaCandidates(
 
   for (let i = 0; i < uniqueSlugs.length; i += CONCURRENCY) {
     const batch = uniqueSlugs.slice(i, i + CONCURRENCY);
-    const results = await Promise.all(
+    const settled = await Promise.allSettled(
       batch.map(async (slug) => {
         const data = await fetchJsonSafe<ScentoPortrait & { detail?: { found?: boolean } }>(
           `https://www.scento.com/api/perfume/v1/perfumes/${encodeURIComponent(slug)}`,
-          4000
+          4000,
+          errors
         );
         return { slug, data };
       })
     );
 
-    for (const { slug, data } of results) {
+    for (const item of settled) {
+      if (item.status !== 'fulfilled') continue;
+      const { slug, data } = item.value;
       if (!data || data.folio !== 'perfume-portrait' || data.detail?.found === false) continue;
       if (!data.detail?.name || !data.detail?.house) continue;
 
@@ -646,14 +740,16 @@ async function collectScentoDeltaCandidates(
   return { candidates, sources };
 }
 
-async function collectLaunchRssCandidates(): Promise<{
+async function collectLaunchRssCandidates(
+  errors?: SyncSourceError[]
+): Promise<{
   candidates: CandidateRelease[];
   sources: string[];
 }> {
   const candidates: CandidateRelease[] = [];
   const sources: string[] = [];
 
-  const nstXml = await fetchTextSafe('https://nstperfume.com/feed/', 8000);
+  const nstXml = await fetchTextSafe('https://nstperfume.com/feed/', 8000, errors);
   if (nstXml) {
     sources.push('nstperfume-rss');
     const items = [...nstXml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => m[1]);
@@ -734,63 +830,10 @@ async function collectLaunchRssCandidates(): Promise<{
   return { candidates, sources };
 }
 
-function collectVerifiedAttachedPageCandidates(): CandidateRelease[] {
-  const htmlPath = path.resolve(
-    process.cwd(),
-    'public',
-    'assets',
-    'aistudio',
-    'Paste_December_05__2026_-_4_06PM_da301808'
-  );
-  if (!fs.existsSync(htmlPath)) return [];
-
-  const html = fs.readFileSync(htmlPath, 'utf8');
-  const matches = [
-    ...html.matchAll(
-      /href="(?:https:\/\/www\.fragrantica\.com)?\/perfume\/([^/]+)\/([^"]+)-(\d+)\.html"/g
-    ),
-  ];
-  const seenIds = new Set<number>();
-  const out: CandidateRelease[] = [];
-
-  for (const m of matches) {
-    const brandSlug = m[1];
-    const nameSlug = m[2];
-    const externalId = Number.parseInt(m[3], 10);
-    if (!Number.isFinite(externalId) || externalId <= 0 || seenIds.has(externalId)) continue;
-    seenIds.add(externalId);
-
-    const brandName = decodeHtmlEntities(brandSlug.replace(/-s-/g, "'s ").replace(/-/g, ' '))
-      .replace(/\s+/g, ' ')
-      .trim();
-    const name = decodeHtmlEntities(nameSlug.replace(/-s-/g, "'s ").replace(/-/g, ' '))
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!brandName || !name) continue;
-
-    const hintKey = `${normalizeKey(brandName)}::${normalizeKey(name)}`;
-    const releaseYear =
-      KNOWN_RELEASE_YEAR_HINTS[hintKey] ??
-      (externalId >= 130000 ? 2026 : externalId >= 100000 ? 2025 : externalId >= 95627 ? 2024 : null);
-
-    out.push({
-      externalId,
-      sourceUrl: `https://www.fragrantica.com/perfume/${brandSlug}/${nameSlug}-${externalId}.html`,
-      slug: `${slugify(brandSlug)}-${slugify(nameSlug)}-${externalId}`,
-      name,
-      brandName,
-      gender: inferGender(name, '', [], 'unisex'),
-      releaseYear,
-      imageUrl: `https://fimgs.net/mdimg/perfume/375x500.${externalId}.jpg`,
-      imageAttribution: 'Catalog bottle image reference',
-      datasetTag: 'trending_snapshot',
-    });
-  }
-
-  return out;
-}
-
-async function collectGeminiGroundedCandidate(query: string): Promise<CandidateRelease[]> {
+async function collectGeminiGroundedCandidate(
+  query: string,
+  errors?: SyncSourceError[]
+): Promise<CandidateRelease[]> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || !query.trim()) return [];
 
@@ -804,14 +847,18 @@ async function collectGeminiGroundedCandidate(query: string): Promise<CandidateR
       },
     });
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: `Find verified real-world perfume release details for "${query.trim()}" (especially 2024–2026 launches). Return a JSON array (max 5 items) where each object has: name, brandName, releaseYear (number or null), gender ("women" | "men" | "unisex"), perfumers (string[]), mainAccords (string[]), topNotes (string[]), middleNotes (string[]), baseNotes (string[]), description (short 1-2 sentence factual summary). Only include real, released fragrances verified by search; return [] if none found.`,
-      config: {
-        tools: [{ googleSearch: {} }],
-        responseMimeType: 'application/json',
-      },
-    });
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `Find verified real-world perfume release details for "${query.trim()}" (especially 2024–2026 launches). Return a JSON array (max 5 items) where each object has: name, brandName, releaseYear (number or null), gender ("women" | "men" | "unisex"), perfumers (string[]), mainAccords (string[]), topNotes (string[]), middleNotes (string[]), baseNotes (string[]), description (short 1-2 sentence factual summary). Only include real, released fragrances verified by search; return [] if none found.`,
+        config: {
+          tools: [{ googleSearch: {} }],
+          responseMimeType: 'application/json',
+        },
+      }),
+      GEMINI_GROUNDING_TIMEOUT_MS,
+      'Gemini Google Search grounding'
+    );
 
     const rawText = (response.text || '[]').trim();
     const parsed = safeJsonParse<Array<Record<string, unknown>>>(rawText, []);
@@ -855,7 +902,10 @@ async function collectGeminiGroundedCandidate(query: string): Promise<CandidateR
       });
     }
     return results;
-  } catch {
+  } catch (err) {
+    const msg = formatErrorMessage(err);
+    console.warn(`[release-sync] Gemini grounded lookup failed for "${query}": ${msg}`);
+    errors?.push({ source: 'google-search-grounding', message: msg });
     return [];
   }
 }
@@ -865,8 +915,9 @@ export function getSyncStatus(): SyncStatusResponse {
   let lastDbSyncAt: string | null = lastResult?.completedAt ?? null;
 
   if (fs.existsSync(SQLITE_DB_PATH)) {
+    let db: DatabaseSync | null = null;
     try {
-      const db = new DatabaseSync(SQLITE_DB_PATH, { readOnly: true });
+      db = new DatabaseSync(SQLITE_DB_PATH, { readOnly: true });
       const row = db
         .prepare(`SELECT COUNT(*) AS cnt FROM fragrances WHERE release_year >= 2025`)
         .get() as { cnt: number };
@@ -882,9 +933,16 @@ export function getSyncStatus(): SyncStatusResponse {
           .get(`%${AUTO_SYNC_SOURCE_TAG}%`) as { completed_at: string | null } | undefined;
         if (runRow?.completed_at) lastDbSyncAt = runRow.completed_at;
       }
-      db.close();
-    } catch {
-      // ignore read status error
+    } catch (err) {
+      console.warn('[release-sync] Unable to read sync status from SQLite:', formatErrorMessage(err));
+    } finally {
+      if (db) {
+        try {
+          db.close();
+        } catch {
+          // ignore close error
+        }
+      }
     }
   }
 
@@ -893,6 +951,8 @@ export function getSyncStatus(): SyncStatusResponse {
     intervalHours: AUTO_SYNC_INTERVAL_MS / (60 * 60 * 1000),
     running: Boolean(activeSyncPromise),
     lastSyncAt: lastDbSyncAt,
+    lastAttemptAt,
+    lastError,
     lastResult,
     recent2025PlusCount,
   };
@@ -904,12 +964,25 @@ export async function runReleaseSync(options?: {
   includeSnapshotSeed?: boolean;
 }): Promise<SyncRunResult> {
   if (activeSyncPromise) {
+    console.info('[release-sync] Joining already-running release sync task.');
     return activeSyncPromise;
   }
 
-  activeSyncPromise = executeReleaseSync(options).finally(() => {
-    activeSyncPromise = null;
-  });
+  lastAttemptAt = new Date().toISOString();
+  activeSyncPromise = executeReleaseSync(options)
+    .then((res) => {
+      lastError = null;
+      return res;
+    })
+    .catch((err) => {
+      const msg = formatErrorMessage(err);
+      lastError = msg;
+      console.error(`[release-sync] Sync failed (mode=${options?.mode || 'auto'}): ${msg}`);
+      throw err;
+    })
+    .finally(() => {
+      activeSyncPromise = null;
+    });
   return activeSyncPromise;
 }
 
@@ -918,35 +991,54 @@ async function executeReleaseSync(options?: {
   query?: string;
   includeSnapshotSeed?: boolean;
 }): Promise<SyncRunResult> {
-  const startedAt = new Date().toISOString();
+  const startMs = Date.now();
+  const startedAt = new Date(startMs).toISOString();
   const mode = options?.mode || 'auto';
   const query = options?.query?.trim();
+  const sourceErrors: SyncSourceError[] = [];
+
+  console.info(
+    `[release-sync] Starting release sync (mode=${mode}${query ? `, query="${query}"` : ''})...`
+  );
 
   if (!fs.existsSync(SQLITE_DB_PATH)) {
     throw new Error('Local catalog database not found.');
   }
 
+  let existingRows: Array<Record<string, unknown>> = [];
+  let existingBrands: Array<{ id: string; name: string; slug: string }> = [];
+  let existingImageFragranceIds = new Set<string>();
+
   const readDb = new DatabaseSync(SQLITE_DB_PATH, { readOnly: true });
-  const existingRows = readDb
-    .prepare(
-      `SELECT id, external_id, slug, name, brand_id, brand_name, country, gender, release_year,
-              perfumers_json, main_accords_json, top_notes_json, middle_notes_json, base_notes_json,
-              all_notes_json, description, source_datasets_json,
-              (scento_json IS NOT NULL) AS has_scento
-       FROM fragrances`
-    )
-    .all() as Array<Record<string, unknown>>;
-  const existingBrands = readDb.prepare(`SELECT id, name, slug FROM brands`).all() as Array<{
-    id: string;
-    name: string;
-    slug: string;
-  }>;
-  const existingImageFragranceIds = new Set(
-    (readDb.prepare(`SELECT DISTINCT fragrance_id FROM fragrance_images`).all() as Array<{ fragrance_id: string }>).map(
-      (r) => r.fragrance_id
-    )
-  );
-  readDb.close();
+  try {
+    existingRows = readDb
+      .prepare(
+        `SELECT id, external_id, slug, name, brand_id, brand_name, country, gender, release_year,
+                perfumers_json, main_accords_json, top_notes_json, middle_notes_json, base_notes_json,
+                all_notes_json, description, source_datasets_json,
+                (scento_json IS NOT NULL) AS has_scento
+         FROM fragrances`
+      )
+      .all() as Array<Record<string, unknown>>;
+    existingBrands = readDb.prepare(`SELECT id, name, slug FROM brands`).all() as Array<{
+      id: string;
+      name: string;
+      slug: string;
+    }>;
+    existingImageFragranceIds = new Set(
+      (
+        readDb.prepare(`SELECT DISTINCT fragrance_id FROM fragrance_images`).all() as Array<{
+          fragrance_id: string;
+        }>
+      ).map((r) => r.fragrance_id)
+    );
+  } finally {
+    try {
+      readDb.close();
+    } catch {
+      // ignore close error
+    }
+  }
 
   const existingSlugs = new Set<string>();
   const existingKeys = new Set<string>();
@@ -991,59 +1083,73 @@ async function executeReleaseSync(options?: {
     return null;
   };
 
-  // Collect live candidates across feeds in parallel
+  // Collect live candidates across feeds in parallel with bounded timeout + per-collector isolation
   const checkedSources: string[] = [];
   const allCandidates: CandidateRelease[] = [];
 
-  const tasks: Array<Promise<void>> = [];
+  const namedTasks: Array<{ label: string; promise: Promise<void> }> = [];
 
   if (mode === 'auto' || mode === 'houses' || mode === 'query') {
-    tasks.push(
-      collectHouseFeedCandidates(query).then((res) => {
+    namedTasks.push({
+      label: 'house-feeds',
+      promise: collectHouseFeedCandidates(query, sourceErrors).then((res) => {
         allCandidates.push(...res.candidates);
         checkedSources.push(...res.sources);
-      })
-    );
+      }),
+    });
   }
 
   if (mode === 'auto' || mode === 'scento' || mode === 'query') {
-    tasks.push(
-      collectScentoDeltaCandidates(existingSlugs, existingKeys, query).then((res) => {
+    namedTasks.push({
+      label: 'scento-delta',
+      promise: collectScentoDeltaCandidates(existingSlugs, existingKeys, query, sourceErrors).then((res) => {
         allCandidates.push(...res.candidates);
         checkedSources.push(...res.sources);
-      })
-    );
+      }),
+    });
   }
 
   if ((mode === 'auto' || mode === 'rss') && !query) {
-    tasks.push(
-      collectLaunchRssCandidates().then((res) => {
+    namedTasks.push({
+      label: 'launch-rss',
+      promise: collectLaunchRssCandidates(sourceErrors).then((res) => {
         allCandidates.push(...res.candidates);
         checkedSources.push(...res.sources);
-      })
-    );
+      }),
+    });
   }
 
   if (mode === 'query' && query && process.env.GEMINI_API_KEY) {
-    tasks.push(
-      collectGeminiGroundedCandidate(query).then((res) => {
+    namedTasks.push({
+      label: 'gemini-grounding',
+      promise: collectGeminiGroundedCandidate(query, sourceErrors).then((res) => {
         if (res.length > 0) {
           allCandidates.push(...res);
           checkedSources.push('google-search-grounding');
         }
-      })
+      }),
+    });
+  }
+
+  try {
+    const settled = await withTimeout(
+      Promise.allSettled(namedTasks.map((t) => t.promise)),
+      SYNC_OVERALL_TIMEOUT_MS,
+      'Release sync collector batch'
     );
+    settled.forEach((outcome, index) => {
+      if (outcome.status === 'rejected') {
+        const label = namedTasks[index]?.label || 'unknown-collector';
+        const msg = formatErrorMessage(outcome.reason);
+        console.warn(`[release-sync] Collector "${label}" rejected: ${msg}`);
+        sourceErrors.push({ source: label, message: msg });
+      }
+    });
+  } catch (err) {
+    const msg = formatErrorMessage(err);
+    console.warn(`[release-sync] Collector batch watchdog triggered: ${msg}`);
+    sourceErrors.push({ source: 'sync-watchdog', message: msg });
   }
-
-  if (options?.includeSnapshotSeed) {
-    const seed = collectVerifiedAttachedPageCandidates();
-    if (seed.length > 0) {
-      allCandidates.push(...seed);
-      checkedSources.push('trending-2025-2026-backfill');
-    }
-  }
-
-  await Promise.all(tasks);
 
   // Merge candidates targeting the same canonical brand+name before writing
   const mergedMap = new Map<string, CandidateRelease>();
@@ -1092,68 +1198,70 @@ async function executeReleaseSync(options?: {
   }
 
   const db = new DatabaseSync(SQLITE_DB_PATH);
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA synchronous = NORMAL;
-    PRAGMA busy_timeout = 15000;
-    CREATE INDEX IF NOT EXISTS idx_sq_fragrances_brand_id ON fragrances (brand_id);
-  `);
-
-  const upsertBrandStmt = db.prepare(`
-    INSERT INTO brands (id, slug, name, country, updated_at)
-    VALUES (?, ?, ?, ?, datetime('now'))
-    ON CONFLICT (id) DO UPDATE SET
-      country = COALESCE(brands.country, excluded.country),
-      updated_at = datetime('now')
-  `);
-
-  const insertFragranceStmt = db.prepare(`
-    INSERT INTO fragrances (
-      id, external_id, source_url, slug, name, brand_id, brand_name, country, gender,
-      release_year, rating_value, rating_count,
-      perfumers_json, main_accords_json, top_notes_json, middle_notes_json, base_notes_json, all_notes_json,
-      perfumers_text, accords_text, notes_text, description, source_datasets_json, scento_json, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-  `);
-
-  const updateExistingStmt = db.prepare(`
-    UPDATE fragrances
-    SET release_year = COALESCE(release_year, ?),
-        country = COALESCE(country, ?),
-        perfumers_json = ?,
-        main_accords_json = ?,
-        top_notes_json = ?,
-        middle_notes_json = ?,
-        base_notes_json = ?,
-        all_notes_json = ?,
-        perfumers_text = ?,
-        accords_text = ?,
-        notes_text = ?,
-        description = COALESCE(description, ?),
-        source_datasets_json = ?,
-        scento_json = COALESCE(scento_json, ?),
-        updated_at = datetime('now')
-    WHERE id = ?
-  `);
-
-  const insertImageStmt = db.prepare(`
-    INSERT OR IGNORE INTO fragrance_images (
-      fragrance_id, external_id, image_url, source_type, license_status, is_dev_only, attribution, is_primary
-    ) VALUES (?, ?, ?, 'development_reference', 'reference_only', 1, ?, 1)
-  `);
-
-  const insertFtsStmt = db.prepare(`
-    INSERT INTO fragrances_fts (fragrance_id, name, brand_name, accords_text, notes_text, perfumers_text)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `);
-
   let imported = 0;
   let enriched = 0;
   let imagesAdded = 0;
   const addedSamples: { name: string; brandName: string; releaseYear: number | null }[] = [];
+  let inTx = false;
 
-  db.exec('BEGIN IMMEDIATE');
   try {
+    db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA synchronous = NORMAL;
+      PRAGMA busy_timeout = 15000;
+      CREATE INDEX IF NOT EXISTS idx_sq_fragrances_brand_id ON fragrances (brand_id);
+    `);
+
+    const upsertBrandStmt = db.prepare(`
+      INSERT INTO brands (id, slug, name, country, updated_at)
+      VALUES (?, ?, ?, ?, datetime('now'))
+      ON CONFLICT (id) DO UPDATE SET
+        country = COALESCE(brands.country, excluded.country),
+        updated_at = datetime('now')
+    `);
+
+    const insertFragranceStmt = db.prepare(`
+      INSERT INTO fragrances (
+        id, external_id, source_url, slug, name, brand_id, brand_name, country, gender,
+        release_year, rating_value, rating_count,
+        perfumers_json, main_accords_json, top_notes_json, middle_notes_json, base_notes_json, all_notes_json,
+        perfumers_text, accords_text, notes_text, description, source_datasets_json, scento_json, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    `);
+
+    const updateExistingStmt = db.prepare(`
+      UPDATE fragrances
+      SET release_year = COALESCE(release_year, ?),
+          country = COALESCE(country, ?),
+          perfumers_json = ?,
+          main_accords_json = ?,
+          top_notes_json = ?,
+          middle_notes_json = ?,
+          base_notes_json = ?,
+          all_notes_json = ?,
+          perfumers_text = ?,
+          accords_text = ?,
+          notes_text = ?,
+          description = COALESCE(description, ?),
+          source_datasets_json = ?,
+          scento_json = COALESCE(scento_json, ?),
+          updated_at = datetime('now')
+      WHERE id = ?
+    `);
+
+    const insertImageStmt = db.prepare(`
+      INSERT OR IGNORE INTO fragrance_images (
+        fragrance_id, external_id, image_url, source_type, license_status, is_dev_only, attribution, is_primary
+      ) VALUES (?, ?, ?, 'development_reference', 'reference_only', 1, ?, 1)
+    `);
+
+    const insertFtsStmt = db.prepare(`
+      INSERT INTO fragrances_fts (fragrance_id, name, brand_name, accords_text, notes_text, perfumers_text)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+
+    db.exec('BEGIN IMMEDIATE');
+    inTx = true;
     for (const c of mergedMap.values()) {
       const bNorm = normalizeKey(c.brandName);
       const nNorm = normalizeKey(c.name);
@@ -1379,33 +1487,51 @@ async function executeReleaseSync(options?: {
     );
 
     db.exec('COMMIT');
+    inTx = false;
 
     invalidateCatalogCaches();
     invalidateIntelCaches();
 
+    const durationMs = Date.now() - startMs;
+    const dedupErrors = sourceErrors.slice(0, 20);
     const result: SyncRunResult = {
       startedAt,
       completedAt: new Date().toISOString(),
+      durationMs,
       mode,
       imported,
       enriched,
       imagesAdded,
       checkedSources: Array.from(new Set(checkedSources)),
+      sourceErrors: dedupErrors,
       addedSamples,
       totalFragrances: Number(totalRow.cnt),
       totalBrands: Number(brandsRow.cnt),
     };
     lastResult = result;
+    console.info(
+      `[release-sync] Completed in ${durationMs}ms (mode=${mode}, sources=${result.checkedSources.length}, errors=${dedupErrors.length}, +${imported} imported, ${enriched} enriched, +${imagesAdded} images).`
+    );
     return result;
   } catch (err) {
-    try {
-      db.exec('ROLLBACK');
-    } catch {
-      // ignore
+    if (inTx) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // ignore rollback error
+      }
     }
+    console.error(
+      `[release-sync] SQLite write phase failed after ${Date.now() - startMs}ms:`,
+      formatErrorMessage(err)
+    );
     throw err;
   } finally {
-    db.close();
+    try {
+      db.close();
+    } catch {
+      // ignore close error
+    }
   }
 }
 
@@ -1426,9 +1552,7 @@ export async function runAutoBrowserRefreshSync(): Promise<{
     return { skipped: true, reason: 'cooldown', result: lastResult };
   }
   lastAutoRefreshAttemptAt = now;
-  const status = getSyncStatus();
-  const includeSnapshotSeed = status.recent2025PlusCount < 25;
-  const result = await runReleaseSync({ mode: 'auto', includeSnapshotSeed });
+  const result = await runReleaseSync({ mode: 'auto' });
   return { skipped: false, result };
 }
 

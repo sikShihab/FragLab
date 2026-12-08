@@ -12,7 +12,6 @@ import {
 } from 'recharts';
 import type { Fragrance } from '../types/fragrance';
 import { FragranceImageFrame } from './FragranceImageFrame';
-import { OlfactoryOrbit3D } from './three/OlfactoryOrbit3D';
 
 interface CompareViewProps {
   items: Fragrance[];
@@ -186,7 +185,7 @@ export function CompareView({
               <span
                 className={
                   isShared
-                    ? 'font-semibold text-[#8C5A32] underline decoration-[#8C5A32]/45 underline-offset-2'
+                    ? 'bg-[#CCFF00] px-1 font-bold text-black underline decoration-black underline-offset-2'
                     : ''
                 }
               >
@@ -260,7 +259,7 @@ export function CompareView({
       </div>
 
       {items.length === 0 ? (
-        <div className="lg-panel rounded-2xl py-16 px-6 text-center">
+        <div className="lg-panel rounded-[8px] py-16 px-6 text-center">
           <Scale className="mx-auto h-7 w-7 text-[var(--accent-primary)]" aria-hidden="true" />
           <h2 className="mt-3 font-display text-2xl font-semibold text-[var(--text-primary)]">
             No fragrances staged for comparison
@@ -340,7 +339,7 @@ export function CompareView({
           </div>
 
           {layeringAnalysis && (
-            <div className="lg-panel mt-8 grid grid-cols-1 gap-8 rounded-2xl p-6 sm:p-8 lg:grid-cols-12">
+            <div className="lg-panel mt-8 grid grid-cols-1 gap-8 rounded-[8px] p-6 sm:p-8 lg:grid-cols-12">
               <div className="flex items-center justify-center gap-5 lg:col-span-5">
                 <button
                   type="button"
@@ -432,21 +431,13 @@ export function CompareView({
         </div>
       ) : (
         <div className="space-y-8">
-          {/* Interactive 3D Harmonic Deck */}
-          <div className="grid grid-cols-1 gap-8 pb-4 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <OlfactoryOrbit3D
-                mode="compare"
-                compareItems={items}
-                onSelectCompareItem={onSelectFragrance}
-              />
-            </div>
-
-            <div className="flex flex-col justify-between pt-2 lg:col-span-7">
+          {/* Overlap Summary & Archival Accord Chart */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="lg-panel flex flex-col justify-between rounded-[8px] p-5 lg:col-span-6">
               <div>
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
-                    Olfactory Overlap Summary
+                    Overlap Summary
                   </h2>
                   {similarityPct !== null && (
                     <span className="font-mono-tabular text-xs font-semibold text-[var(--accent-primary)]">
@@ -463,7 +454,7 @@ export function CompareView({
                     </p>
                   ) : (
                     <p className="text-xs text-[var(--text-secondary)]">
-                      Select two or more creations to highlight shared accords.
+                      Select two or more entries to compare shared accords.
                     </p>
                   )}
 
@@ -474,7 +465,7 @@ export function CompareView({
                     </p>
                   ) : items.length >= 2 ? (
                     <p className="text-xs text-[var(--text-secondary)]">
-                      Minimal exact note overlap — contrasting olfactory structures.
+                      Minimal exact note overlap — contrasting structures.
                     </p>
                   ) : null}
                 </div>
@@ -502,7 +493,7 @@ export function CompareView({
             </div>
 
             {accordMatrix.length > 0 && (
-              <div className="lg-panel rounded-2xl p-5 lg:col-span-12">
+              <div className="lg-panel rounded-[8px] p-5 lg:col-span-6">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
                     Accord Frequency Across Selection
@@ -533,22 +524,23 @@ export function CompareView({
                         tickLine={false}
                       />
                       <Tooltip
-                        cursor={{ fill: 'rgba(140,90,50,0.08)' }}
+                        cursor={{ fill: 'rgba(0,0,0,0.06)' }}
                         contentStyle={{
-                          backgroundColor: 'var(--bg-elevated)',
-                          border: '1px solid var(--border-hairline-strong)',
-                          borderRadius: 12,
-                          color: 'var(--text-primary)',
+                          backgroundColor: '#FFFFFF',
+                          border: '3px solid #000000',
+                          borderRadius: 4,
+                          color: '#000000',
                           fontSize: 12,
-                          boxShadow: 'var(--lg-shadow)',
+                          fontFamily: 'Space Mono, monospace',
+                          boxShadow: '4px 4px 0 0 #000000',
                         }}
                         formatter={(val: unknown) => [`${val} of ${items.length} bottles`, 'Present in']}
                       />
-                      <Bar dataKey="sharedBy" radius={[0, 4, 4, 0]} barSize={10}>
+                      <Bar dataKey="sharedBy" radius={[0, 3, 3, 0]} barSize={10}>
                         {accordMatrix.map((entry, idx) => (
                           <Cell
                             key={idx}
-                            fill={entry.sharedBy >= 2 ? 'var(--accent-primary)' : 'var(--chart-ochre)'}
+                            fill={entry.sharedBy >= 2 ? '#000000' : '#475569'}
                           />
                         ))}
                       </Bar>
@@ -560,7 +552,7 @@ export function CompareView({
           </div>
 
           {/* Crisp Side-by-Side Spec Sheet */}
-          <div className="lg-panel overflow-x-auto rounded-2xl">
+          <div className="lg-panel overflow-x-auto rounded-[8px]">
             <table className="w-full min-w-[680px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/55">
