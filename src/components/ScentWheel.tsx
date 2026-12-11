@@ -185,48 +185,14 @@ interface ScentWheelProps {
   onExploreAccord: (accord: string, noteQuery?: string) => void;
 }
 
-function polarToCartesian(cx: number, cy: number, radius: number, angleDeg: number) {
-  const rad = ((angleDeg - 90) * Math.PI) / 180;
-  return {
-    x: cx + radius * Math.cos(rad),
-    y: cy + radius * Math.sin(rad),
-  };
-}
-
-function describeArcWedge(
-  cx: number,
-  cy: number,
-  innerR: number,
-  outerR: number,
-  startAngle: number,
-  endAngle: number
-) {
-  const p1 = polarToCartesian(cx, cy, outerR, startAngle);
-  const p2 = polarToCartesian(cx, cy, outerR, endAngle);
-  const p3 = polarToCartesian(cx, cy, innerR, endAngle);
-  const p4 = polarToCartesian(cx, cy, innerR, startAngle);
-  return [
-    `M ${p1.x} ${p1.y}`,
-    `A ${outerR} ${outerR} 0 0 1 ${p2.x} ${p2.y}`,
-    `L ${p3.x} ${p3.y}`,
-    `A ${innerR} ${innerR} 0 0 0 ${p4.x} ${p4.y}`,
-    'Z',
-  ].join(' ');
-}
-
 export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelProps) {
   const [activeIndex, setActiveIndex] = useState(5);
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [selectedNote, setSelectedNote] = useState<string>('');
   const [samples, setSamples] = useState<Fragrance[]>([]);
   const [sampleTotal, setSampleTotal] = useState(0);
   const [loadingSamples, setLoadingSamples] = useState(false);
 
   const activeFamily = SCENT_FAMILIES[activeIndex];
-  const displayFamily = hoveredIndex !== null ? SCENT_FAMILIES[hoveredIndex] : activeFamily;
-
-  const sliceDeg = 360 / SCENT_FAMILIES.length;
-  const dialRotation = activeIndex * sliceDeg + sliceDeg / 2;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -275,168 +241,71 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
 
   return (
     <div className="disruptor-surface grid grid-cols-1 items-start gap-10 text-black lg:grid-cols-12 lg:gap-12">
-      {/* Left: Archival 2D Accord Dial */}
-      <div className="flex flex-col items-center lg:col-span-5">
-        <div className="mb-3 flex w-full max-w-[360px] items-center justify-between gap-2">
-          <span className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
-            Accord Dial
+      {/* Left: Tactile 9-Family Interactive Matrix (zero inline SVG) */}
+      <div className="flex flex-col lg:col-span-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.16em] text-[#475569]">
+            Families ({String(activeIndex + 1).padStart(2, '0')}/{String(SCENT_FAMILIES.length).padStart(2, '0')})
           </span>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() =>
                 handleSelectFamily((activeIndex - 1 + SCENT_FAMILIES.length) % SCENT_FAMILIES.length)
               }
               aria-label="Previous family"
-              className="lg-btn inline-flex h-8 w-8 items-center justify-center"
+              className="lg-btn inline-flex h-8 w-8 items-center justify-center sm:h-9 sm:w-9"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-            <span className="font-mono-tabular text-xs text-[var(--text-secondary)]">
-              {String(activeIndex + 1).padStart(2, '0')} / {String(SCENT_FAMILIES.length).padStart(2, '0')}
-            </span>
             <button
               type="button"
               onClick={() => handleSelectFamily((activeIndex + 1) % SCENT_FAMILIES.length)}
               aria-label="Next family"
-              className="lg-btn inline-flex h-8 w-8 items-center justify-center"
+              className="lg-btn inline-flex h-8 w-8 items-center justify-center sm:h-9 sm:w-9"
             >
-              <RotateCw className="h-3.5 w-3.5" />
+              <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="relative w-full max-w-[360px]">
-          <svg
-            viewBox="0 0 400 400"
-            className="h-auto w-full select-none"
-            role="img"
-            aria-label="Olfactory dial across nine fragrance families"
-          >
-            <circle
-              cx={200}
-              cy={200}
-              r={186}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={3}
-            />
-            <circle
-              cx={200}
-              cy={200}
-              r={68}
-              fill="#FFFFFF"
-              stroke="#000000"
-              strokeWidth={3}
-            />
-
-            {SCENT_FAMILIES.map((fam, idx) => {
-              const startAngle = idx * sliceDeg;
-              const endAngle = startAngle + sliceDeg;
-              const midAngle = startAngle + sliceDeg / 2;
-              const isSelected = idx === activeIndex;
-              const isHovered = idx === hoveredIndex;
-              const labelPt = polarToCartesian(200, 200, 126, midAngle);
-
-              return (
-                <g
-                  key={fam.id}
-                  onClick={() => handleSelectFamily(idx)}
-                  onMouseEnter={() => setHoveredIndex(idx)}
-                  onMouseLeave={() => setHoveredIndex(null)}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Select ${fam.label}`}
-                  aria-pressed={isSelected}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleSelectFamily(idx);
-                    }
-                  }}
-                  className="cursor-pointer focus:outline-none"
-                >
-                  <path
-                    d={describeArcWedge(
-                      200,
-                      200,
-                      72,
-                      isSelected ? 176 : isHovered ? 172 : 168,
-                      startAngle + 1,
-                      endAngle - 1
-                    )}
-                    fill={isSelected ? '#CCFF00' : fam.swatch}
-                    fillOpacity={isSelected ? 1 : isHovered ? 0.55 : 0.25}
-                    stroke="#000000"
-                    strokeWidth={isSelected ? 3 : 1.5}
-                    style={{ transition: 'all 180ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+        <div
+          role="listbox"
+          aria-label="Select a fragrance family"
+          className="grid grid-cols-3 gap-2 sm:gap-2.5"
+        >
+          {SCENT_FAMILIES.map((fam, idx) => {
+            const isSelected = idx === activeIndex;
+            return (
+              <button
+                key={fam.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => handleSelectFamily(idx)}
+                className={`flex min-h-[70px] flex-col justify-between rounded-[6px] border-2 border-black p-2 text-left transition-all sm:min-h-[88px] sm:rounded-[8px] sm:border-4 sm:p-3 ${
+                  isSelected
+                    ? 'bg-[#CCFF00] text-black shadow-none translate-x-[2px] translate-y-[2px]'
+                    : 'bg-white text-black shadow-[2px_2px_0_0_#000] hover:bg-[#CCFF00] sm:shadow-[4px_4px_0_0_#000]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-mono-tabular text-[10px] font-bold text-[#475569]">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="h-3 w-3 rounded-[2px] border border-black"
+                    style={{ backgroundColor: fam.swatch }}
                   />
-                  <text
-                    x={labelPt.x}
-                    y={labelPt.y}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    className="pointer-events-none font-mono-tabular text-[11px] font-bold uppercase"
-                    fill="#000000"
-                  >
-                    {fam.label}
-                  </text>
-                </g>
-              );
-            })}
-
-            <motion.g
-              animate={{ rotate: dialRotation }}
-              transition={{ type: 'spring', stiffness: 220, damping: 28 }}
-              style={{ transformOrigin: '200px 200px' }}
-              className="pointer-events-none"
-            >
-              <line
-                x1={200}
-                y1={142}
-                x2={200}
-                y2={125}
-                stroke="#000000"
-                strokeWidth={3}
-                strokeLinecap="round"
-              />
-            </motion.g>
-
-            <text
-              x={200}
-              y={194}
-              textAnchor="middle"
-              fill="#000000"
-              className="font-display text-[22px] uppercase"
-            >
-              {displayFamily.label}
-            </text>
-            <text
-              x={200}
-              y={214}
-              textAnchor="middle"
-              fill="#475569"
-              className="font-mono-tabular text-[9.5px] font-bold uppercase tracking-[0.16em]"
-            >
-              {selectedNote || 'Family Index'}
-            </text>
-          </svg>
-        </div>
-
-        <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-          {SCENT_FAMILIES.map((fam, idx) => (
-            <button
-              key={fam.id}
-              type="button"
-              onClick={() => handleSelectFamily(idx)}
-              className={`lg-pill px-2.5 py-1 text-[11px] font-medium ${
-                idx === activeIndex ? 'lg-btn-primary' : 'lg-pill-idle'
-              }`}
-            >
-              {fam.label}
-            </button>
-          ))}
+                </div>
+                <span className="font-display text-lg uppercase leading-none text-black sm:text-xl">
+                  {fam.label}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -452,26 +321,26 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
           >
             <div className="pb-4">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <h3 className="font-display text-3xl font-semibold text-[var(--text-primary)]">
+                <h3 className="font-display text-3xl font-normal text-black">
                   {activeFamily.label}
                 </h3>
                 <button
                   type="button"
                   onClick={() => onExploreAccord(activeFamily.accordQuery, selectedNote || undefined)}
-                  className="lg-btn inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold"
+                  className="lg-btn inline-flex h-8 items-center gap-1.5 px-3 text-[10px] sm:h-9 sm:px-4 sm:text-xs"
                 >
                   <span>
                     Browse {activeFamily.label}
                     {selectedNote ? ` · ${selectedNote}` : ''}
                   </span>
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5 text-black" aria-hidden="true" />
                 </button>
               </div>
-              <p className="mt-1.5 max-w-[56ch] text-sm text-[var(--text-secondary)]">
+              <p className="mt-1.5 max-w-[56ch] text-xs font-normal text-[#334155] sm:text-sm">
                 {activeFamily.description}
               </p>
 
-              <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
+              <div className="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs sm:mt-4">
                 {activeFamily.keyMaterials.map((mat) => {
                   const active = selectedNote === mat.noteQuery;
                   return (
@@ -480,7 +349,7 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
                       type="button"
                       aria-pressed={active}
                       onClick={() => setSelectedNote(active ? '' : mat.noteQuery)}
-                      className={`lg-pill px-3 py-1 font-medium ${
+                      className={`lg-pill min-h-[30px] px-2.5 py-1 text-[10px] font-medium sm:min-h-0 sm:px-3 sm:py-1 sm:text-xs ${
                         active ? 'lg-btn-primary' : 'lg-pill-idle'
                       }`}
                     >
@@ -493,7 +362,7 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
                     type="button"
                     onClick={() => setSelectedNote('')}
                     aria-label="Clear note filter"
-                    className="inline-flex items-center gap-1 px-2 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    className="inline-flex items-center gap-1 px-2 text-[11px] font-medium text-[#475569] hover:text-black"
                   >
                     <X className="h-3 w-3" aria-hidden="true" />
                     <span>Clear</span>
@@ -502,8 +371,8 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
               </div>
             </div>
 
-            {/* Borderless Surface Subfamilies */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* Subfamilies */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
               {activeFamily.subfamilies.map((sub) => {
                 const isSubActive = selectedNote === sub.noteQuery;
                 return (
@@ -512,14 +381,14 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
                     type="button"
                     aria-pressed={isSubActive}
                     onClick={() => setSelectedNote(isSubActive ? '' : sub.noteQuery)}
-                    className={`rounded-[8px] border-4 border-black px-3.5 py-3 text-left transition-all ${
+                    className={`rounded-[6px] border-2 border-black px-3 py-2.5 text-left transition-all sm:rounded-[8px] sm:border-4 sm:px-3.5 sm:py-3 ${
                       isSubActive
                         ? 'bg-[#CCFF00] text-black shadow-none translate-x-[2px] translate-y-[2px]'
-                        : 'bg-white text-black shadow-[4px_4px_0_0_#000] hover:bg-[#CCFF00]'
+                        : 'bg-white text-black shadow-[2px_2px_0_0_#000] hover:bg-[#CCFF00] sm:shadow-[4px_4px_0_0_#000]'
                     }`}
                   >
-                    <p className="font-mono-tabular text-xs font-bold uppercase">{sub.name}</p>
-                    <p className="mt-1 text-[11px] font-medium text-[#475569]">{sub.hint}</p>
+                    <p className="font-mono-tabular text-xs font-semibold uppercase text-black">{sub.name}</p>
+                    <p className="mt-1 text-[11px] font-normal text-[#475569]">{sub.hint}</p>
                   </button>
                 );
               })}
@@ -559,13 +428,13 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
               </button>
             </div>
           ) : (
-            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-4">
               {samples.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => onSelectFragrance(item)}
-                  className="group rounded-[8px] border-4 border-black bg-white p-2.5 text-left text-black shadow-[4px_4px_0_0_#000] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
+                  className="group flex h-full flex-col rounded-[6px] border-2 border-black bg-white p-2 text-left text-black shadow-[3px_3px_0_0_#000] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black sm:rounded-[8px] sm:border-4 sm:p-2.5 sm:shadow-[4px_4px_0_0_#000]"
                 >
                   <FragranceImageFrame
                     name={item.name}
@@ -574,10 +443,10 @@ export function ScentWheel({ onSelectFragrance, onExploreAccord }: ScentWheelPro
                     size="card"
                     interactiveTilt
                   />
-                  <p className="mt-2 truncate font-mono-tabular text-[10px] font-bold uppercase tracking-[0.1em] text-[#475569]">
+                  <p className="mt-2 truncate font-mono-tabular text-[10px] font-medium uppercase tracking-[0.08em] text-[#475569]">
                     {item.brandName}
                   </p>
-                  <p className="truncate font-display text-lg uppercase text-black group-hover:underline">
+                  <p className="mt-0.5 line-clamp-2 font-display text-base uppercase leading-tight text-black group-hover:underline sm:truncate sm:text-lg">
                     {item.name}
                   </p>
                 </button>

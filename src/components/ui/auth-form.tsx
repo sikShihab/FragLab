@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, KeyRound, Lock, Mail, Phone, UserPlus } from 'lucide-react';
+import { getAuthConfig, getCachedAuthConfig } from '@/src/lib/auth';
 import { cn } from '@/src/lib/utils';
 
 export type AuthFormEmailMode = 'signin' | 'signup' | 'reset';
@@ -35,10 +36,34 @@ export const AuthForm: React.FC<AuthFormProps> = ({
   const [stepExpanded, setStepExpanded] = useState(false);
 
   const [busyProvider, setBusyProvider] = useState<'google' | 'email' | null>(null);
+  const [googleAvailable, setGoogleAvailable] = useState(
+    () => Boolean(onGoogleSignIn) && (getCachedAuthConfig()?.googleSignInAvailable ?? false)
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    identifier?: string;
+    username?: string;
+    password?: string;
+  }>({});
 
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!onGoogleSignIn) {
+      setGoogleAvailable(false);
+      return;
+    }
+    let active = true;
+    getAuthConfig()
+      .then((cfg) => {
+        if (active) setGoogleAvailable(cfg.googleSignInAvailable);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [onGoogleSignIn]);
 
   useEffect(() => {
     if (stepExpanded && emailMode !== 'reset') {
@@ -75,31 +100,40 @@ export const AuthForm: React.FC<AuthFormProps> = ({
 
     if (emailMode === 'signup') {
       if (!trimmedIdentifier && !trimmedPhone) {
-        setErrorMsg('Enter an email address or a phone number to register.');
+        setFieldErrors({ identifier: 'Enter an email address or a phone number to register.' });
         return;
       }
-      if (trimmedIdentifier && !trimmedIdentifier.includes('@')) {
-        setErrorMsg('Enter a valid email address or leave email blank and use phone number.');
+      if (trimmedIdentifier && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedIdentifier)) {
+        setFieldErrors({ identifier: 'Enter a valid email address or leave blank for phone.' });
         return;
       }
     } else if (!trimmedIdentifier) {
-      setErrorMsg('Enter your email address or phone number to continue.');
+      setFieldErrors({ identifier: 'Enter your email address or phone number.' });
       return;
     }
 
     if (!stepExpanded) {
+      setFieldErrors({});
       setStepExpanded(true);
       return;
     }
 
+    if (emailMode === 'signup') {
+      const cleanUsername = username.trim().toLowerCase();
+      if (cleanUsername && !/^[a-z0-9_.-]{2,32}$/.test(cleanUsername)) {
+        setFieldErrors({ username: 'Use 2–32 letters, numbers, _, ., or -.' });
+        return;
+      }
+    }
     if (emailMode !== 'reset' && !password) {
-      setErrorMsg('Enter your password to continue.');
+      setFieldErrors({ password: 'Enter your password to continue.' });
       return;
     }
     if (emailMode === 'signup' && password.length < 8) {
-      setErrorMsg('Choose a password with at least 8 characters.');
+      setFieldErrors({ password: 'Password must be at least 8 characters.' });
       return;
     }
+    setFieldErrors({});
 
     if (!onEmailSubmit) {
       setInfoMsg(`Ready to authenticate ${trimmedIdentifier || trimmedPhone}.`);
@@ -121,7 +155,11 @@ export const AuthForm: React.FC<AuthFormProps> = ({
         setPassword('');
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to complete authentication.');
+      const msg = err instanceof Error ? err.message : 'Unable to complete authentication.';
+      if (msg.toLowerCase().includes('username') || msg.toLowerCase().includes('handle')) {
+        setFieldErrors((prev) => ({ ...prev, username: msg }));
+      }
+      setErrorMsg(msg);
     } finally {
       setBusyProvider(null);
     }
@@ -131,6 +169,7 @@ export const AuthForm: React.FC<AuthFormProps> = ({
 
   return (
     <form
+      noValidate
       onSubmit={handleFormSubmit}
       className={cn(
         'flex w-full max-w-[420px] flex-col gap-4 rounded-[8px] border-4 border-black bg-white p-6 text-black shadow-[8px_8px_0_0_#000] sm:p-7',
@@ -141,6 +180,8 @@ export const AuthForm: React.FC<AuthFormProps> = ({
         <img
           src="/assets/aistudio/fragrancelab-horizontal-dark_9cfaef60.png"
           alt="FragranceLab"
+          width={467}
+          height={128}
           className="h-7 w-auto object-contain"
         />
         <span className="rotate-2 rounded-[4px] border-2 border-black bg-[#CCFF00] px-2 py-0.5 font-mono-tabular text-[10px] font-bold uppercase tracking-[0.1em] text-black">
@@ -157,48 +198,54 @@ export const AuthForm: React.FC<AuthFormProps> = ({
             ? 'Create member profile'
             : stepExpanded && emailMode === 'reset'
             ? 'Reset access password'
-            : 'Sign in with Google, email, or phone'}
+            : googleAvailable
+            ? 'Sign in with Google, email, or phone'
+            : 'Sign in with email or phone'}
         </p>
       </div>
 
-      <div className="flex flex-col gap-3 pt-1">
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={handleGoogleClick}
-          className="lg-btn flex h-12 w-full items-center justify-center gap-2.5 px-4 text-xs"
-        >
-          <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              fill="#4285F4"
-            />
-            <path
-              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              fill="#34A853"
-            />
-            <path
-              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-              fill="#FBBC05"
-            />
-            <path
-              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-              fill="#EA4335"
-            />
-          </svg>
-          <span>
-            {busyProvider === 'google' ? 'Connecting Google…' : 'Continue with Google'}
-          </span>
-        </button>
-      </div>
+      {googleAvailable && (
+        <>
+          <div className="flex flex-col gap-3 pt-1">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={handleGoogleClick}
+              className="lg-btn flex h-12 w-full items-center justify-center gap-2.5 px-4 text-xs"
+            >
+              <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  fill="#4285F4"
+                />
+                <path
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  fill="#34A853"
+                />
+                <path
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                  fill="#FBBC05"
+                />
+                <path
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                  fill="#EA4335"
+                />
+              </svg>
+              <span>
+                {busyProvider === 'google' ? 'Connecting Google…' : 'Continue with Google'}
+              </span>
+            </button>
+          </div>
 
-      <div className="my-1 flex items-center gap-3">
-        <span className="h-[3px] flex-1 bg-black" />
-        <span className="font-mono-tabular text-[10px] font-bold uppercase tracking-[0.14em] text-[#475569]">
-          or
-        </span>
-        <span className="h-[3px] flex-1 bg-black" />
-      </div>
+          <div className="my-1 flex items-center gap-3">
+            <span className="h-[3px] flex-1 bg-black" />
+            <span className="font-mono-tabular text-[10px] font-bold uppercase tracking-[0.14em] text-[#475569]">
+              or
+            </span>
+            <span className="h-[3px] flex-1 bg-black" />
+          </div>
+        </>
+      )}
 
       {errorMsg && (
         <div
@@ -257,22 +304,42 @@ export const AuthForm: React.FC<AuthFormProps> = ({
       )}
 
       <div className="space-y-3">
-        <div className="relative">
-          <Mail
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#475569]"
-            aria-hidden="true"
-          />
-          <input
-            type={emailMode === 'signup' ? 'email' : 'text'}
-            name="identifier"
-            required={emailMode !== 'signup' || !phone.trim()}
-            autoComplete={emailMode === 'signup' ? 'email' : 'username'}
-            aria-label={emailMode === 'signup' ? 'Email address' : 'Email or phone number'}
-            value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
-            placeholder={emailMode === 'signup' ? 'Email (optional if phone set)' : 'Email or Phone Number'}
-            className="lg-input h-11 w-full pl-9 pr-3 text-sm font-medium"
-          />
+        <div>
+          <div className="relative">
+            <Mail
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#475569]"
+              aria-hidden="true"
+            />
+            <input
+              type={emailMode === 'signup' ? 'email' : 'text'}
+              name="identifier"
+              aria-invalid={Boolean(fieldErrors.identifier)}
+              aria-describedby={fieldErrors.identifier ? 'auth-form-id-error' : undefined}
+              autoComplete={emailMode === 'signup' ? 'email' : 'username'}
+              aria-label={emailMode === 'signup' ? 'Email address' : 'Email or phone number'}
+              value={identifier}
+              onChange={(e) => {
+                setIdentifier(e.target.value);
+                if (fieldErrors.identifier) {
+                  setFieldErrors((p) => ({ ...p, identifier: undefined }));
+                }
+              }}
+              placeholder={emailMode === 'signup' ? 'Email (optional if phone set)' : 'Email or Phone Number'}
+              className={cn(
+                'lg-input h-11 w-full pl-9 pr-3 text-sm font-medium',
+                fieldErrors.identifier && 'border-red-600'
+              )}
+            />
+          </div>
+          {fieldErrors.identifier && (
+            <p
+              id="auth-form-id-error"
+              role="alert"
+              className="mt-1 font-mono-tabular text-[11px] font-bold text-red-600"
+            >
+              {fieldErrors.identifier}
+            </p>
+          )}
         </div>
 
         {stepExpanded && emailMode === 'signup' && (
@@ -304,40 +371,80 @@ export const AuthForm: React.FC<AuthFormProps> = ({
                 placeholder="Display Name"
                 className="lg-input h-10 w-full px-3 text-xs font-medium"
               />
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                maxLength={32}
-                aria-label="Handle"
-                placeholder="@handle"
-                className="lg-input h-10 w-full px-3 font-mono-tabular text-xs font-bold"
-              />
+              <div>
+                <input
+                  type="text"
+                  value={username}
+                  aria-invalid={Boolean(fieldErrors.username)}
+                  aria-describedby={fieldErrors.username ? 'auth-form-username-error' : undefined}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    if (fieldErrors.username) {
+                      setFieldErrors((p) => ({ ...p, username: undefined }));
+                    }
+                  }}
+                  maxLength={32}
+                  aria-label="Handle"
+                  placeholder="@handle"
+                  className={cn(
+                    'lg-input h-10 w-full px-3 font-mono-tabular text-xs font-bold',
+                    fieldErrors.username && 'border-red-600'
+                  )}
+                />
+                {fieldErrors.username && (
+                  <p
+                    id="auth-form-username-error"
+                    role="alert"
+                    className="mt-1 font-mono-tabular text-[11px] font-bold text-red-600"
+                  >
+                    {fieldErrors.username}
+                  </p>
+                )}
+              </div>
             </div>
           </>
         )}
 
         {stepExpanded && emailMode !== 'reset' && (
-          <div className="relative">
-            <Lock
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#475569]"
-              aria-hidden="true"
-            />
-            <input
-              ref={passwordInputRef}
-              type="password"
-              name="password"
-              required
-              minLength={emailMode === 'signup' ? 8 : 1}
-              autoComplete={emailMode === 'signup' ? 'new-password' : 'current-password'}
-              aria-label="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={
-                emailMode === 'signup' ? 'Password (8+ characters)' : 'Password'
-              }
-              className="lg-input h-11 w-full pl-9 pr-3 text-sm font-medium"
-            />
+          <div>
+            <div className="relative">
+              <Lock
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#475569]"
+                aria-hidden="true"
+              />
+              <input
+                ref={passwordInputRef}
+                type="password"
+                name="password"
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? 'auth-form-pw-error' : undefined}
+                autoComplete={emailMode === 'signup' ? 'new-password' : 'current-password'}
+                aria-label="Password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) {
+                    setFieldErrors((p) => ({ ...p, password: undefined }));
+                  }
+                }}
+                placeholder={
+                  emailMode === 'signup' ? 'Password (8+ characters)' : 'Password'
+                }
+                className={cn(
+                  'lg-input h-11 w-full pl-9 pr-3 text-sm font-medium',
+                  fieldErrors.password && 'border-red-600'
+                )}
+              />
+            </div>
+            {fieldErrors.password && (
+              <p
+                id="auth-form-pw-error"
+                role="alert"
+                className="mt-1 font-mono-tabular text-[11px] font-bold text-red-600"
+              >
+                {fieldErrors.password}
+              </p>
+            )}
           </div>
         )}
       </div>

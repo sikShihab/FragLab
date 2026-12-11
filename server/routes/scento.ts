@@ -1,6 +1,22 @@
 import { Router } from 'express';
+import { sanitizeEditorialText } from '../../src/lib/sanitizeCopy.js';
+import { createRateLimiter, fetchWithSafeRedirects, verifyCsrfOrigin } from '../security.js';
 
 export const scentoRouter = Router();
+
+const ALLOWED_SCENTO_HOSTS = new Set(['www.scento.com', 'scento.com']);
+
+const scentoSingleLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 45,
+  message: 'Too many portrait lookup requests. Please pause briefly.',
+});
+
+const scentoBatchLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 25,
+  message: 'Too many batch portrait requests. Please pause briefly.',
+});
 
 interface ScentoPortraitPayload {
   folio: string;
@@ -99,7 +115,7 @@ function sanitizePortrait(raw: unknown): ScentoPortraitPayload | null {
 
   return {
     folio: 'perfume-portrait',
-    lede: typeof obj.lede === 'string' ? obj.lede : '',
+    lede: typeof obj.lede === 'string' ? sanitizeEditorialText(obj.lede) : '',
     detail: {
       name: typeof d.name === 'string' ? d.name : '',
       house: typeof d.house === 'string' ? d.house : '',
@@ -123,7 +139,7 @@ function sanitizePortrait(raw: unknown): ScentoPortraitPayload | null {
             }
           : null,
       notes: Array.isArray(d.notes) ? d.notes.map(String) : null,
-      character: typeof d.character === 'string' ? d.character : null,
+      character: typeof d.character === 'string' ? sanitizeEditorialText(d.character) : null,
       character_words: Array.isArray(d.character_words) ? d.character_words.map(String) : [],
       wears:
         d.wears && typeof d.wears === 'object'
@@ -145,25 +161,22 @@ function sanitizePortrait(raw: unknown): ScentoPortraitPayload | null {
         ? { label: rawScentoPage.label, url: scentoPageUrl }
         : null,
     further_reading: furtherReading,
-    cite: typeof obj.cite === 'string' ? obj.cite : 'Scento Perfume API, scento.com',
+    cite: null,
   };
 }
 
 async function fetchScentoJson(apiPath: string): Promise<unknown | null> {
   const targetUrl = `https://www.scento.com/api/perfume/v1/${apiPath}`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
   try {
-    const res = await fetch(targetUrl, {
-      signal: controller.signal,
+    const res = await fetchWithSafeRedirects(targetUrl, {
+      allowedHosts: ALLOWED_SCENTO_HOSTS,
       headers: { Accept: 'application/json' },
+      timeoutMs: 4500,
     });
     if (!res.ok) return null;
     return await res.json();
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -257,9 +270,9 @@ async function getCachedOrResolvePortrait(name: string, house: string): Promise<
   return portrait;
 }
 
-scentoRouter.get('/scento/portrait', async (req, res) => {
+scentoRouter.get('/scento/portrait', scentoSingleLimiter, async (req, res) => {
   const name = typeof req.query.name === 'string' ? req.query.name.trim() : '';
-  const house = typeof req.query.house === 'string' ? req.query.house.trim() : '';
+  const house = typeof req.query.house === 'string' ? req.query.house.trim().slice(0, 120) : '';
 
   if (!name || name.length > 160) {
     res.status(400).json({ error: 'Valid fragrance name is required.' });
@@ -270,16 +283,21 @@ scentoRouter.get('/scento/portrait', async (req, res) => {
   res.json({ available: Boolean(portrait), portrait });
 });
 
-scentoRouter.post('/scento/portraits-batch', async (req, res) => {
+scentoRouter.post('/scento/portraits-batch', scentoBatchLimiter, async (req, res) => {
+  if (!verifyCsrfOrigin(req)) {
+    res.status(403).json({ error: 'Request origin is not permitted.' });
+    return;
+  }
+
   const body = (req.body || {}) as {
     items?: Array<{ id?: unknown; name?: unknown; house?: unknown }>;
   };
-  const rawItems = Array.isArray(body.items) ? body.items.slice(0, 24) : [];
+  const rawItems = Array.isArray(body.items) ? body.items.slice(0, 96) : [];
   const validItems = rawItems
     .map((item) => ({
-      id: typeof item?.id === 'string' ? item.id.trim() : '',
+      id: typeof item?.id === 'string' ? item.id.trim().slice(0, 120) : '',
       name: typeof item?.name === 'string' ? item.name.trim() : '',
-      house: typeof item?.house === 'string' ? item.house.trim() : '',
+      house: typeof item?.house === 'string' ? item.house.trim().slice(0, 120) : '',
     }))
     .filter((item) => item.id && item.name && item.name.length <= 160);
 
@@ -304,10 +322,10 @@ scentoRouter.post('/scento/portraits-batch', async (req, res) => {
   res.json({ portraits });
 });
 
-scentoRouter.get('/scento/search', async (req, res) => {
+scentoRouter.get('/scento/search', scentoSingleLimiter, async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   if (!q || q.length > 120) {
-    res.json({ query: q, lede: '', total: 0, matches: [] });
+    res.json({ query: q.slice(0, 120), lede: '', total: 0, matches: [] });
     return;
   }
 
@@ -350,7 +368,7 @@ scentoRouter.get('/scento/search', async (req, res) => {
 
   const result = {
     query: q,
-    lede: typeof obj?.lede === 'string' ? obj.lede : '',
+    lede: typeof obj?.lede === 'string' ? sanitizeEditorialText(obj.lede) : '',
     total: typeof detail?.total === 'number' ? detail.total : matches.length,
     matches,
   };

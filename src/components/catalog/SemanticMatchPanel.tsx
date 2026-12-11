@@ -1,4 +1,4 @@
-import { ImagePlus, Loader2, Sparkles, Volume2, X } from 'lucide-react';
+import { ImagePlus, Loader2, Search, Volume2, X } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useRef, useState } from 'react';
 import { runSemanticSearch } from '../../lib/api';
 import type { Fragrance, SemanticMatchItem } from '../../types/fragrance';
@@ -60,6 +60,9 @@ export function SemanticMatchPanel({
       setMediaMimeType(file.type || 'image/png');
       setMediaData(base64);
       setStatusMessage(null);
+    };
+    reader.onerror = () => {
+      setStatusMessage('Unable to read this file. Check browser file permissions or try another image/audio clip.');
     };
     reader.readAsDataURL(file);
   };
@@ -192,7 +195,7 @@ export function SemanticMatchPanel({
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <Search className="h-4 w-4" aria-hidden="true" />
               )}
               <span>{loading ? 'Matching...' : 'Find Matches'}</span>
             </button>
@@ -257,7 +260,7 @@ export function SemanticMatchPanel({
               Ranked by cosine similarity
             </span>
           </div>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 sm:gap-4">
             {matches.map((item) => (
               <div key={item.fragrance.id} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between rounded-[4px] border-2 border-black bg-[#CCFF00] px-2.5 py-1 font-mono-tabular text-[11px] font-bold uppercase text-black">

@@ -1,21 +1,27 @@
 import { Command } from 'cmdk';
 import {
   Bookmark,
+  Building2,
   Compass,
   Flame,
   Home,
-  Layers,
-  Scale,
+  Info,
   Search,
-  Sparkles,
-  Wand2,
+  Users,
+  X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import { fetchCatalogPage } from '../lib/api';
 import { FL_EASE, type ThemeMode } from '../lib/environments';
 import type { AppView, CatalogCategory, Fragrance } from '../types/fragrance';
 import { FragranceImageFrame } from './FragranceImageFrame';
+import {
+  CompareBottlesIcon,
+  FragAskDropIcon,
+  NotePyramidIcon,
+  ShelfBottleIcon,
+} from './icons/FragranceIcons';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -29,14 +35,17 @@ interface CommandPaletteProps {
   themeMode?: ThemeMode;
 }
 
-const DESTINATIONS: { id: AppView; label: string; subtitle: string; icon: typeof Home }[] = [
-  { id: 'home', label: 'Overview', subtitle: 'Live trending, new drops & OG/dupe lineage', icon: Home },
-  { id: 'catalog', label: 'Archive', subtitle: 'Full catalog, sorting & filters', icon: Compass },
-  { id: 'finder', label: 'Finder', subtitle: 'Note and accord matching', icon: Wand2 },
-  { id: 'ask', label: 'Advisor', subtitle: 'Fragrance Q&A and recommendations', icon: Sparkles },
-  { id: 'shelf', label: 'Shelf', subtitle: 'Owned bottles, decants, saved & logs', icon: Layers },
-  { id: 'wishlist', label: 'Wishlist', subtitle: 'Saved fragrances & notes', icon: Bookmark },
-  { id: 'compare', label: 'Compare', subtitle: 'Side-by-side matrix', icon: Scale },
+const DESTINATIONS: { id: AppView; label: string; subtitle: string; icon: ComponentType<{ className?: string }> }[] = [
+  { id: 'home', label: 'Overview', subtitle: 'Trending, drops & lineage', icon: Home },
+  { id: 'catalog', label: 'Archive', subtitle: 'Full catalog & filters', icon: Compass },
+  { id: 'perfumers', label: 'Perfumers', subtitle: 'Portraits & complete perfumer portfolios', icon: Users },
+  { id: 'houses', label: 'Houses', subtitle: 'Fragrance house logos & full catalogs', icon: Building2 },
+  { id: 'finder', label: 'Finder', subtitle: 'Note & accord matching', icon: NotePyramidIcon },
+  { id: 'ask', label: 'FragAsk', subtitle: 'Fragrance discovery, layering & shelf Q&A', icon: FragAskDropIcon },
+  { id: 'shelf', label: 'Shelf', subtitle: 'Owned bottles, decants & wears', icon: ShelfBottleIcon },
+  { id: 'wishlist', label: 'Next Buy', subtitle: 'Queued fragrances to buy', icon: Bookmark },
+  { id: 'compare', label: 'Compare', subtitle: 'Side-by-side matrix', icon: CompareBottlesIcon },
+  { id: 'about', label: 'About & Contact', subtitle: 'Founder, live archive stats & website mail', icon: Info },
 ];
 
 const QUICK_CATEGORIES: { id: CatalogCategory; label: string }[] = [
@@ -150,7 +159,7 @@ export function CommandPalette({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/80 px-4 pt-[11vh]"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/80 px-3 pt-3 sm:px-4 sm:pt-[11vh]"
           onClick={() => onOpenChange(false)}
         >
           <motion.div
@@ -162,7 +171,7 @@ export function CommandPalette({
             onClick={(e) => e.stopPropagation()}
           >
             <Command label="Global fragrance search palette" shouldFilter={false}>
-              <div className="flex items-center gap-3 border-b-4 border-black bg-[#CCFF00] px-4 py-3.5">
+              <div className="flex items-center gap-2.5 border-b-4 border-black bg-[#CCFF00] px-3.5 py-3 sm:gap-3 sm:px-4 sm:py-3.5">
                 <Search className="h-4 w-4 shrink-0 text-black" aria-hidden="true" />
                 <Command.Input
                   autoFocus
@@ -174,9 +183,17 @@ export function CommandPalette({
                 <kbd className="hidden rounded-[4px] border-2 border-black bg-white px-2.5 py-0.5 font-mono-tabular text-[11px] font-bold text-black sm:inline-block">
                   ESC
                 </kbd>
+                <button
+                  type="button"
+                  onClick={() => onOpenChange(false)}
+                  aria-label="Close search palette"
+                  className="lg-btn inline-flex h-9 w-9 shrink-0 items-center justify-center sm:hidden"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
 
-              <Command.List className="max-h-[58vh] overflow-y-auto p-3 text-sm">
+              <Command.List className="max-h-[68dvh] overflow-y-auto overscroll-contain p-3 text-sm sm:max-h-[58vh]">
                 {loading && (
                   <div className="px-3 py-2 font-mono-tabular text-xs font-bold uppercase text-[#475569]">
                     Searching…
@@ -310,7 +327,11 @@ export function CommandPalette({
                         >
                           <Icon className="h-4 w-4 shrink-0 text-black" aria-hidden="true" />
                           <div className="min-w-0">
-                            <p className="font-mono-tabular text-xs font-bold uppercase text-black">
+                            <p
+                              className={`font-mono-tabular text-xs font-bold text-black ${
+                                dest.id === 'ask' ? '' : 'uppercase'
+                              }`}
+                            >
                               {dest.label}
                             </p>
                             <p className="truncate text-xs text-[#475569]">{dest.subtitle}</p>

@@ -160,26 +160,26 @@ export function FinderView({
       aria-labelledby="finder-heading"
       className="min-h-[calc(100vh-68px)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
     >
-      <div className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+      <div className="mx-auto max-w-[1320px] px-3.5 py-5 sm:px-6 sm:py-12 lg:px-8">
         {step <= 3 ? (
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-12">
             {/* Left Editorial Brief & Botanical Reference */}
-            <aside className="flex flex-col justify-between border-b border-[var(--border-hairline)] pb-8 lg:col-span-4 lg:border-r lg:border-b-0 lg:pr-10 lg:pb-0">
+            <aside className="flex flex-col justify-between border-b-2 border-[#2E2E2E] pb-5 lg:col-span-4 lg:border-r-2 lg:border-b-0 lg:pr-10 lg:pb-0">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
+                <p className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.2em] text-[#CCFF00] sm:text-[11px]">
                   Guided Matching
                 </p>
                 <h1
                   id="finder-heading"
-                  className="mt-2 font-display text-4xl font-semibold leading-[1.08] text-[var(--text-primary)] sm:text-5xl [text-wrap:balance]"
+                  className="mt-1.5 font-display text-3xl uppercase leading-[1.02] text-white sm:mt-2 sm:text-5xl [text-wrap:balance]"
                 >
                   Finder
                 </h1>
-                <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
+                <p className="mt-2 text-xs font-normal leading-relaxed text-[#E4E4E7] sm:mt-3 sm:text-sm">
                   Match climate, raw ingredients, and wearing context directly against the archive.
                 </p>
 
-                <ol className="mt-8 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
+                <ol className="mt-5 divide-y divide-[#2E2E2E] border-y border-[#2E2E2E] sm:mt-8">
                   {STEP_LABELS.map((label, idx) => {
                     const num = idx + 1;
                     const active = step === num;
@@ -189,30 +189,30 @@ export function FinderView({
                         <button
                           type="button"
                           onClick={() => setStep(num)}
-                          className="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors"
+                          className="flex w-full items-center justify-between gap-3 py-2.5 text-left transition-colors sm:py-3"
                         >
                           <div className="flex items-center gap-3">
                             <span
                               className={`font-mono-tabular text-xs ${
                                 active
-                                  ? 'font-semibold text-[var(--accent-primary)]'
+                                  ? 'font-semibold text-[#CCFF00]'
                                   : completed
-                                  ? 'text-[var(--text-primary)]'
-                                  : 'text-[var(--text-muted)]'
+                                  ? 'text-white'
+                                  : 'text-[#A1A1AA]'
                               }`}
                             >
                               {String(num).padStart(2, '0')}
                             </span>
                             <span
                               className={`text-xs font-medium ${
-                                active ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
+                                active ? 'text-white' : 'text-[#E4E4E7]'
                               }`}
                             >
                               {label}
                             </span>
                           </div>
                           {completed && (
-                            <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                            <Check className="h-3.5 w-3.5 text-[#CCFF00]" aria-hidden="true" />
                           )}
                         </button>
                       </li>
@@ -220,41 +220,41 @@ export function FinderView({
                   })}
                 </ol>
 
-                <div className="lg-panel mt-6 rounded-[8px] p-4 text-xs">
-                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[var(--accent-primary)]">
+                <div className="lg-panel mt-5 rounded-[6px] p-3.5 text-xs text-black sm:mt-6 sm:rounded-[8px] sm:p-4">
+                  <p className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.16em] text-[#475569]">
                     Current Brief
                   </p>
-                  <dl className="mt-2.5 space-y-1.5 text-[var(--text-secondary)]">
+                  <dl className="mt-2.5 space-y-1.5 text-[#334155]">
                     <div className="flex justify-between gap-2">
-                      <dt className="text-[var(--text-muted)]">Climate</dt>
-                      <dd className="text-right font-medium text-[var(--text-primary)]">
+                      <dt className="text-[#475569]">Climate</dt>
+                      <dd className="text-right font-medium text-black">
                         {WEATHER_OPTIONS.find((w) => w.id === weatherId)?.label}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-[var(--text-muted)]">Families</dt>
-                      <dd className="text-right font-medium capitalize text-[var(--text-primary)]">
+                      <dt className="text-[#475569]">Families</dt>
+                      <dd className="text-right font-medium capitalize text-black">
                         {selectedStyles.join(' · ')}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-[var(--text-muted)]">Occasion</dt>
-                      <dd className="text-right font-medium text-[var(--text-primary)]">
+                      <dt className="text-[#475569]">Occasion</dt>
+                      <dd className="text-right font-medium text-black">
                         {OCCASION_OPTIONS.find((o) => o.id === occasionId)?.label}
                       </dd>
                     </div>
                     {preferredNotes.length > 0 && (
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[var(--text-muted)]">Focus</dt>
-                        <dd className="text-right font-medium text-[var(--accent-primary)]">
+                        <dt className="text-[#475569]">Focus</dt>
+                        <dd className="text-right font-medium text-black">
                           {preferredNotes.join(', ')}
                         </dd>
                       </div>
                     )}
                     {avoidNotes.length > 0 && (
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[var(--text-muted)]">Excluded</dt>
-                        <dd className="text-right font-medium text-[var(--text-primary)]">
+                        <dt className="text-[#475569]">Excluded</dt>
+                        <dd className="text-right font-medium text-black">
                           {avoidNotes.join(', ')}
                         </dd>
                       </div>
@@ -268,6 +268,10 @@ export function FinderView({
                   <img
                     src={finderBotanicalImg}
                     alt="Raw dried vetiver root, crushed green cardamom pods, and natural resin tears on unbleached linen"
+                    width={1280}
+                    height={714}
+                    loading="lazy"
+                    decoding="async"
                     className="aspect-[4/3] w-full object-cover"
                     referrerPolicy="no-referrer"
                   />

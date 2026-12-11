@@ -115,33 +115,33 @@ export function FragranceFingerprint({
     [...radarData].sort((a, b) => b.score - a.score)[0];
 
   return (
-    <div className="border-y border-[var(--border-hairline)] py-5 text-[var(--text-primary)]">
+    <div className="lg-panel rounded-[8px] p-4 text-black sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <p className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[var(--accent-primary)]">
+          <p className="font-mono-tabular text-[11px] font-medium uppercase tracking-[0.14em] text-[#475569]">
             Formulation Balance Sheet
           </p>
-          <h3 className="mt-1 font-display text-2xl font-semibold">
+          <h3 className="mt-1 font-display text-xl font-normal text-black sm:text-2xl">
             Accord &amp; Note Proportion
           </h3>
         </div>
-        <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
+        <span className="font-mono-tabular text-[11px] font-normal text-[#475569]">
           {fragrance.mainAccords.length} accords · {fragrance.allNotes.length} notes
         </span>
       </div>
 
       <div className="mt-4 grid grid-cols-1 items-center gap-6 sm:grid-cols-12">
-        <div className="h-[230px] w-full sm:col-span-7">
+        <div className="h-[220px] w-full sm:col-span-7 sm:h-[230px]">
           <ResponsiveContainer width="100%" height="100%">
             <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
-              <PolarGrid stroke="var(--border-hairline)" strokeDasharray="2 2" />
+              <PolarGrid stroke="#CBD5E1" strokeDasharray="2 2" />
               <PolarAngleAxis
                 dataKey="axis"
                 tick={{
                   fill: '#000000',
                   fontSize: 11,
                   fontFamily: 'Space Mono, monospace',
-                  fontWeight: 700,
+                  fontWeight: 500,
                 }}
               />
               <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
@@ -170,18 +170,18 @@ export function FragranceFingerprint({
         </div>
 
         <div className="space-y-3.5 sm:col-span-5">
-          <p className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+          <p className="font-mono-tabular text-[11px] font-medium uppercase tracking-[0.12em] text-[#475569]">
             Pyramid Distribution
           </p>
           {pyramidStats.map((tier) => (
             <div key={tier.label}>
               <div className="flex items-center justify-between text-xs">
-                <span className="text-[var(--text-primary)]">{tier.label}</span>
-                <span className="font-mono-tabular text-[var(--accent-primary)]">
+                <span className="font-normal text-black">{tier.label}</span>
+                <span className="font-mono-tabular font-medium text-black">
                   {tier.count > 0 ? `${tier.count}` : '—'}
                 </span>
               </div>
-              <div className="mt-1.5 h-[2px] w-full overflow-hidden bg-[var(--border-hairline)]">
+              <div className="mt-1.5 h-[2px] w-full overflow-hidden bg-[#E2E8F0]">
                 <div
                   className="h-full transition-all duration-300"
                   style={{
@@ -194,20 +194,20 @@ export function FragranceFingerprint({
           ))}
 
           {scento?.detail.concentration && (
-            <div className="border-t border-[var(--border-hairline)] pt-2.5 text-xs">
-              <span className="text-[var(--text-muted)]">Concentration: </span>
-              <span className="font-medium text-[var(--text-primary)]">{scento.detail.concentration}</span>
+            <div className="border-t border-black/15 pt-2.5 text-xs">
+              <span className="text-[#475569]">Concentration: </span>
+              <span className="font-medium text-black">{scento.detail.concentration}</span>
             </div>
           )}
 
-          <p className="pt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <p className="pt-1 text-[11px] font-normal leading-relaxed text-[#475569]">
             Select any axis below to inspect contributing accords and raw materials.
           </p>
         </div>
       </div>
 
       {/* Interactive Axis Inspector */}
-      <div className="mt-4 border-t border-[var(--border-hairline)] pt-4">
+      <div className="mt-4 border-t border-black/15 pt-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {radarData.map((row) => {
             const selected = activeAxisDetail?.axis === row.axis;
@@ -217,16 +217,16 @@ export function FragranceFingerprint({
                 type="button"
                 onMouseEnter={() => setFocusedAxis(row.axis)}
                 onClick={() => setFocusedAxis(row.axis)}
-                className={`flex flex-col rounded-[8px] border-2 px-3 py-2 text-left transition-colors ${
+                className={`flex flex-col rounded-[6px] border-2 px-2.5 py-1.5 text-left transition-colors sm:rounded-[8px] sm:px-3 sm:py-2 ${
                   selected
-                    ? 'border-black bg-[#CCFF00] text-black shadow-[3px_3px_0_0_#000]'
+                    ? 'border-black bg-[#CCFF00] text-black shadow-[2px_2px_0_0_#000] sm:shadow-[3px_3px_0_0_#000]'
                     : 'border-black bg-white text-black hover:bg-[#F4F4F5]'
                 }`}
               >
-                <span className="truncate text-[10px] font-medium uppercase tracking-wider">
+                <span className="truncate text-[10px] font-normal uppercase tracking-wider text-[#334155]">
                   {row.axis}
                 </span>
-                <span className="mt-0.5 font-mono-tabular text-xs font-semibold text-[var(--accent-primary)]">
+                <span className="mt-0.5 font-mono-tabular text-xs font-medium text-black">
                   {row.score}
                 </span>
               </button>
@@ -235,16 +235,16 @@ export function FragranceFingerprint({
         </div>
 
         {activeAxisDetail && (
-          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 text-xs text-[var(--text-secondary)]">
-            <span>
-              <span className="font-semibold text-[var(--text-primary)]">{activeAxisDetail.axis}:</span>{' '}
+          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 text-xs text-[#334155]">
+            <span className="font-normal">
+              <span className="font-medium text-black">{activeAxisDetail.axis}:</span>{' '}
               {activeAxisDetail.matchedNotes.length > 0
                 ? `Anchored by ${activeAxisDetail.matchedNotes.slice(0, 5).join(', ')}`
                 : activeAxisDetail.matchedAccords.length > 0
                 ? `Driven by ${activeAxisDetail.matchedAccords.join(', ')}`
                 : 'Background trace only in listed notes'}
             </span>
-            <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
+            <span className="font-mono-tabular text-[11px] font-normal text-[#475569]">
               {activeAxisDetail.score} / 100
             </span>
           </div>

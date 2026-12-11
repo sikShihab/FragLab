@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, BookOpen, Fingerprint, Scale, Tag } from 'lucide-react';
+import { ArrowRight, BarChart3, BookOpen, Fingerprint, Tag } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   Bar,
@@ -24,6 +24,7 @@ import { FragranceFingerprint } from '../FragranceFingerprint';
 import { FragranceImageFrame } from '../FragranceImageFrame';
 import { LoginView } from '../LoginView';
 import { ProfilePanel } from '../ProfilePanel';
+import { CompareBottlesIcon } from '../icons/FragranceIcons';
 
 const VALUE_CONCENTRATION_GUIDES = [
   { label: 'Extrait / Parfum', typicalConcentration: '20–30%', spraysPerMl: '~12 sprays/ml' },
@@ -64,35 +65,35 @@ export function FingerprintLabView({
     candidates.find((c) => c.id === selectedId) || candidates[0] || null;
 
   return (
-    <div className="mx-auto max-w-[1380px] px-4 py-10 text-white sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-col justify-between gap-4 border-b-4 border-black pb-6 sm:flex-row sm:items-end">
+    <div className="mx-auto max-w-[1380px] px-3.5 py-5 text-white sm:px-6 sm:py-10 lg:px-8">
+      <div className="mb-5 flex flex-col justify-between gap-3 border-b-2 border-[#2E2E2E] pb-4 sm:mb-8 sm:flex-row sm:items-end sm:gap-4 sm:border-b-4 sm:border-black sm:pb-6">
         <div>
-          <p className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.2em] text-[#CCFF00]">
+          <p className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.2em] text-[#CCFF00] sm:text-[11px]">
             Structural Geometry
           </p>
-          <h1 className="mt-2 font-display text-5xl uppercase text-white [text-shadow:4px_4px_0_#000] sm:text-6xl">
+          <h1 className="mt-1 font-display text-3xl uppercase leading-[0.9] text-white [text-shadow:4px_4px_0_#000] sm:mt-2 sm:text-6xl">
             Scent Fingerprint Lab
           </h1>
-          <p className="mt-2 max-w-[60ch] text-sm text-[#E4E4E7]">
+          <p className="mt-1.5 max-w-[60ch] text-xs font-normal text-[#E4E4E7] sm:mt-2 sm:text-sm">
             Inspect multi-axis accord geometry and pyramid density for any bottle in your shelf, comparison queue, or archive highlights.
           </p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate('compare')}
-          className="lg-btn inline-flex min-h-[42px] items-center gap-2 px-4 text-xs"
+          className="lg-btn inline-flex min-h-[32px] self-start items-center gap-1.5 px-3 text-[10px] sm:min-h-[42px] sm:self-auto sm:gap-2 sm:px-4 sm:text-xs"
         >
-          <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+          <CompareBottlesIcon className="h-3.5 w-3.5 shrink-0" />
           <span>Open Comparison</span>
         </button>
       </div>
 
       {activeFragrance ? (
-        <div className="space-y-6">
-          <div className="lg-panel flex flex-wrap items-center gap-3 px-4 py-3">
+        <div className="space-y-5 sm:space-y-6">
+          <div className="lg-panel flex flex-wrap items-center gap-2.5 px-3.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
             <label
               htmlFor="fingerprint-select"
-              className="font-mono-tabular text-xs font-bold uppercase text-black"
+              className="font-mono-tabular text-[11px] font-medium uppercase text-black sm:text-xs"
             >
               Inspect creation:
             </label>
@@ -100,7 +101,7 @@ export function FingerprintLabView({
               id="fingerprint-select"
               value={activeFragrance.id}
               onChange={(e) => setSelectedId(e.target.value)}
-              className="lg-input h-10 min-w-[260px] flex-1 px-3 text-sm font-medium"
+              className="lg-input h-9 min-w-[200px] flex-1 px-2.5 text-xs font-normal sm:h-10 sm:min-w-[260px] sm:px-3 sm:text-sm"
             >
               {candidates.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -161,97 +162,97 @@ export function DealIntelligenceView({
       : '—';
 
   return (
-    <div className="mx-auto max-w-[1380px] px-4 py-10 text-white sm:px-6 lg:px-8">
-      <div className="mb-8 border-b-4 border-black pb-6">
-        <p className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.2em] text-[#CCFF00]">
+    <div className="mx-auto max-w-[1380px] px-3.5 py-5 text-white sm:px-6 sm:py-10 lg:px-8">
+      <div className="mb-5 border-b-2 border-[#2E2E2E] pb-4 sm:mb-8 sm:border-b-4 sm:border-black sm:pb-6">
+        <p className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.2em] text-[#CCFF00] sm:text-[11px]">
           Value Analysis
         </p>
-        <h1 className="mt-2 font-display text-5xl uppercase text-white [text-shadow:4px_4px_0_#000] sm:text-6xl">
+        <h1 className="mt-1 font-display text-3xl uppercase leading-[0.9] text-white [text-shadow:4px_4px_0_#000] sm:mt-2 sm:text-6xl">
           Volume &amp; Value
         </h1>
-        <p className="mt-2 max-w-[65ch] text-sm text-[#E4E4E7]">
+        <p className="mt-1.5 max-w-[65ch] text-xs font-normal text-[#E4E4E7] sm:mt-2 sm:text-sm">
           Evaluate cost-per-millilitre on retail quotes you observe and jump directly to accessible houses in the catalog.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <div className="lg-panel p-6 lg:col-span-6">
-          <div className="flex items-center gap-2 font-mono-tabular text-xs font-bold uppercase tracking-wider text-black">
+      <div className="grid grid-cols-1 gap-5 sm:gap-8 lg:grid-cols-12">
+        <div className="lg-panel p-4 sm:p-6 lg:col-span-6">
+          <div className="flex items-center gap-2 font-mono-tabular text-xs font-medium uppercase tracking-wider text-black">
             <Tag className="h-4 w-4" aria-hidden="true" />
             <span>Cost-Per-Millilitre Calculator</span>
           </div>
-          <div className="mt-5 grid grid-cols-2 gap-4">
-            <label className="font-mono-tabular text-[11px] font-bold uppercase text-black">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 sm:gap-4">
+            <label className="font-mono-tabular text-[10px] font-medium uppercase text-[#334155] sm:text-[11px]">
               Observed Price
               <input
                 type="number"
                 min={0}
                 value={bottlePrice}
                 onChange={(e) => setBottlePrice(e.target.value)}
-                className="lg-input mt-1.5 h-10 w-full px-3 font-mono-tabular text-sm font-bold"
+                className="lg-input mt-1 h-9 w-full px-3 font-mono-tabular text-sm font-medium sm:mt-1.5 sm:h-10"
               />
             </label>
-            <label className="font-mono-tabular text-[11px] font-bold uppercase text-black">
+            <label className="font-mono-tabular text-[10px] font-medium uppercase text-[#334155] sm:text-[11px]">
               Volume (ml)
               <input
                 type="number"
                 min={1}
                 value={bottleMl}
                 onChange={(e) => setBottleMl(e.target.value)}
-                className="lg-input mt-1.5 h-10 w-full px-3 font-mono-tabular text-sm font-bold"
+                className="lg-input mt-1 h-9 w-full px-3 font-mono-tabular text-sm font-medium sm:mt-1.5 sm:h-10"
               />
             </label>
           </div>
 
-          <dl className="mt-6 grid grid-cols-2 gap-4 border-t-4 border-black pt-5">
+          <dl className="mt-5 grid grid-cols-2 gap-4 border-t-2 border-black pt-4 sm:mt-6 sm:border-t-4 sm:pt-5">
             <div>
-              <dt className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[#475569]">
+              <dt className="font-mono-tabular text-[10px] font-medium uppercase tracking-wider text-[#475569] sm:text-[11px]">
                 Cost / 1 ml
               </dt>
-              <dd className="mt-1 font-mono-tabular text-3xl font-bold text-black">
+              <dd className="mt-1 font-mono-tabular text-2xl font-semibold text-black sm:text-3xl">
                 {perMl}
               </dd>
             </div>
             <div>
-              <dt className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[#475569]">
+              <dt className="font-mono-tabular text-[10px] font-medium uppercase tracking-wider text-[#475569] sm:text-[11px]">
                 10 ml Equivalent
               </dt>
-              <dd className="mt-1 inline-block rounded-[4px] border-2 border-black bg-[#CCFF00] px-2.5 py-0.5 font-mono-tabular text-2xl font-bold text-black">
+              <dd className="mt-1 inline-block rounded-[4px] border-2 border-black bg-[#CCFF00] px-2.5 py-0.5 font-mono-tabular text-xl font-semibold text-black sm:text-2xl">
                 {per10Ml}
               </dd>
             </div>
           </dl>
         </div>
 
-        <div className="lg-panel p-6 lg:col-span-6">
-          <h2 className="font-display text-3xl uppercase text-black">
+        <div className="lg-panel p-4 sm:p-6 lg:col-span-6">
+          <h2 className="font-display text-2xl uppercase text-black sm:text-3xl">
             Concentration &amp; Value Houses
           </h2>
-          <div className="mt-4 divide-y-2 divide-black border-t-4 border-black">
+          <div className="mt-3 divide-y-2 divide-black border-t-2 border-black sm:mt-4 sm:border-t-4">
             {VALUE_CONCENTRATION_GUIDES.map((row) => (
               <div
                 key={row.label}
-                className="flex items-center justify-between py-3 text-xs text-black"
+                className="flex items-center justify-between py-2.5 text-xs text-black sm:py-3"
               >
-                <span className="font-bold">{row.label}</span>
-                <span className="font-mono-tabular font-bold text-[#475569]">
+                <span className="font-medium">{row.label}</span>
+                <span className="font-mono-tabular font-normal text-[#475569]">
                   {row.typicalConcentration} · {row.spraysPerMl}
                 </span>
               </div>
             ))}
           </div>
 
-          <div className="mt-5 border-t-4 border-black pt-4">
-            <p className="font-mono-tabular text-[11px] font-bold uppercase text-[#475569]">
+          <div className="mt-4 border-t-2 border-black pt-3.5 sm:mt-5 sm:border-t-4 sm:pt-4">
+            <p className="font-mono-tabular text-[10px] font-medium uppercase text-[#475569] sm:text-[11px]">
               Browse houses:
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-1.5 sm:mt-2.5 sm:gap-2">
               {['Lattafa Perfumes', 'French Avenue', 'Afnan', 'Armaf', 'Lalique'].map((house) => (
                 <button
                   key={house}
                   type="button"
                   onClick={() => onSearchCatalog(house)}
-                  className="lg-pill lg-pill-idle px-3 py-1.5 text-xs"
+                  className="lg-pill lg-pill-idle px-2.5 py-1 text-[10px] sm:px-3 sm:py-1.5 sm:text-xs"
                 >
                   {house}
                 </button>
@@ -288,20 +289,20 @@ export function CollectionAnalyticsView({
   }, [shelf]);
 
   return (
-    <div className="mx-auto max-w-[1380px] px-4 py-10 text-white sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-col justify-between gap-4 border-b-4 border-black pb-6 sm:flex-row sm:items-end">
+    <div className="mx-auto max-w-[1380px] px-3.5 py-5 text-white sm:px-6 sm:py-10 lg:px-8">
+      <div className="mb-5 flex flex-col justify-between gap-3 border-b-2 border-[#2E2E2E] pb-4 sm:mb-8 sm:flex-row sm:items-end sm:gap-4 sm:border-b-4 sm:border-black sm:pb-6">
         <div>
-          <p className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.2em] text-[#CCFF00]">
+          <p className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.2em] text-[#CCFF00] sm:text-[11px]">
             Wardrobe Breakdown
           </p>
-          <h1 className="mt-2 font-display text-5xl uppercase text-white [text-shadow:4px_4px_0_#000] sm:text-6xl">
+          <h1 className="mt-1 font-display text-3xl uppercase leading-[0.9] text-white [text-shadow:4px_4px_0_#000] sm:mt-2 sm:text-6xl">
             Collection Analytics
           </h1>
         </div>
         <button
           type="button"
           onClick={() => onNavigate('shelf')}
-          className="lg-btn inline-flex min-h-[42px] items-center gap-2 px-4 text-xs"
+          className="lg-btn inline-flex min-h-[32px] self-start items-center gap-1.5 px-3 text-[10px] sm:min-h-[42px] sm:self-auto sm:gap-2 sm:px-4 sm:text-xs"
         >
           <span>Open Shelf</span>
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -422,20 +423,20 @@ export function AccountPortalBridgeView({
 }) {
   if (user) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 text-white sm:px-6 sm:py-12">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b-4 border-black pb-5">
-          <div>
-            <p className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.2em] text-[#CCFF00]">
+      <div className="mx-auto max-w-4xl px-3.5 py-4 text-white sm:px-6 sm:py-10">
+        <div className="mb-4 flex items-end justify-between gap-3 border-b-2 border-[#2E2E2E] pb-3.5 sm:mb-7 sm:border-b-4 sm:border-black sm:pb-5">
+          <div className="min-w-0">
+            <p className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.2em] text-[#CCFF00] sm:text-[11px]">
               Profile
             </p>
-            <h1 className="mt-1 font-display text-5xl uppercase text-white [text-shadow:4px_4px_0_#000]">
+            <h1 className="mt-0.5 font-display text-3xl uppercase leading-[0.9] text-white [text-shadow:4px_4px_0_#000] sm:mt-1 sm:text-5xl">
               Member Profile
             </h1>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('shelf')}
-            className="lg-btn-primary inline-flex min-h-[42px] items-center gap-2 px-4 text-xs"
+            className="lg-btn-primary inline-flex min-h-[32px] shrink-0 items-center gap-1.5 px-2.5 text-[10px] sm:min-h-[40px] sm:gap-2 sm:px-4 sm:text-xs"
           >
             <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Open Shelf</span>

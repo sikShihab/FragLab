@@ -6,12 +6,22 @@ import type {
   UserProfile,
 } from '../types/fragrance';
 
+export interface FirebaseWebConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId?: string;
+  messagingSenderId?: string;
+}
+
 export interface AuthConfigResponse {
   mode: AuthMode;
   supabaseUrl: string | null;
   supabaseAnonKey: string | null;
   googleClientId: string | null;
   googleOAuthEnabled: boolean;
+  firebaseConfig: FirebaseWebConfig | null;
+  googleSignInAvailable: boolean;
 }
 
 export interface AuthSessionState {
@@ -21,7 +31,18 @@ export interface AuthSessionState {
 }
 
 let cachedConfigPromise: Promise<AuthConfigResponse> | null = null;
+let resolvedAuthConfig: AuthConfigResponse | null = null;
 let supabaseInstance: SupabaseClient | null = null;
+
+type FirebaseAuthRuntime = {
+  auth: import('firebase/auth').Auth;
+  GoogleAuthProvider: typeof import('firebase/auth').GoogleAuthProvider;
+  signInWithPopup: typeof import('firebase/auth').signInWithPopup;
+  signOut: typeof import('firebase/auth').signOut;
+};
+
+let firebaseRuntimePromise: Promise<FirebaseAuthRuntime> | null = null;
+let resolvedFirebaseRuntime: FirebaseAuthRuntime | null = null;
 
 const CLIENT_HEADERS = {
   'Content-Type': 'application/json',
@@ -34,7 +55,40 @@ const FALLBACK_CONFIG: AuthConfigResponse = {
   supabaseAnonKey: null,
   googleClientId: null,
   googleOAuthEnabled: false,
+  firebaseConfig: null,
+  googleSignInAvailable: false,
 };
+
+export function preloadFirebaseAuth(config: FirebaseWebConfig): Promise<FirebaseAuthRuntime> {
+  if (resolvedFirebaseRuntime) return Promise.resolve(resolvedFirebaseRuntime);
+  if (!firebaseRuntimePromise) {
+    firebaseRuntimePromise = Promise.all([
+      import('firebase/app'),
+      import('firebase/auth'),
+    ])
+      .then(([appMod, authMod]) => {
+        const app =
+          appMod.getApps().length > 0 ? appMod.getApp() : appMod.initializeApp(config);
+        const runtime: FirebaseAuthRuntime = {
+          auth: authMod.getAuth(app),
+          GoogleAuthProvider: authMod.GoogleAuthProvider,
+          signInWithPopup: authMod.signInWithPopup,
+          signOut: authMod.signOut,
+        };
+        resolvedFirebaseRuntime = runtime;
+        return runtime;
+      })
+      .catch((err) => {
+        firebaseRuntimePromise = null;
+        throw err;
+      });
+  }
+  return firebaseRuntimePromise;
+}
+
+export function getCachedAuthConfig(): AuthConfigResponse | null {
+  return resolvedAuthConfig;
+}
 
 export async function getAuthConfig(): Promise<AuthConfigResponse> {
   if (!cachedConfigPromise) {
@@ -43,13 +97,33 @@ export async function getAuthConfig(): Promise<AuthConfigResponse> {
         if (!res.ok) return FALLBACK_CONFIG;
         const data = (await res.json()) as Partial<AuthConfigResponse>;
         const mode: AuthMode = data.mode === 'supabase' ? 'supabase' : 'local';
-        return {
+        const firebaseConfig =
+          data.firebaseConfig &&
+          typeof data.firebaseConfig.projectId === 'string' &&
+          typeof data.firebaseConfig.apiKey === 'string' &&
+          typeof data.firebaseConfig.authDomain === 'string'
+            ? data.firebaseConfig
+            : null;
+        const googleOAuthEnabled = Boolean(data.googleOAuthEnabled);
+        const googleClientId = data.googleClientId ?? null;
+        const googleSignInAvailable = Boolean(
+          data.googleSignInAvailable ??
+            (mode === 'supabase' || googleOAuthEnabled || googleClientId || firebaseConfig)
+        );
+        const cfg: AuthConfigResponse = {
           mode,
           supabaseUrl: data.supabaseUrl ?? null,
           supabaseAnonKey: data.supabaseAnonKey ?? null,
-          googleClientId: data.googleClientId ?? null,
-          googleOAuthEnabled: Boolean(data.googleOAuthEnabled),
+          googleClientId,
+          googleOAuthEnabled,
+          firebaseConfig,
+          googleSignInAvailable,
         };
+        resolvedAuthConfig = cfg;
+        if (firebaseConfig) {
+          void preloadFirebaseAuth(firebaseConfig).catch(() => {});
+        }
+        return cfg;
       })
       .catch((): AuthConfigResponse => FALLBACK_CONFIG);
   }
@@ -220,12 +294,26 @@ export async function signInWithEmail(
   return { user: data.user as AuthUser, profile: (data.profile as UserProfile) || null };
 }
 
+const DEPLOYMENT_ORIGIN_RE =
+  /^https:\/\/ais-(dev|pre)-oslrckjuxkv23ywpijvkex-1003386815984\.asia-east1\.run\.app$/i;
+
 function isTrustedOAuthOrigin(origin: string): boolean {
   if (origin === window.location.origin) return true;
+  if (DEPLOYMENT_ORIGIN_RE.test(origin)) return true;
+  const extraRaw = import.meta.env.VITE_ALLOWED_OAUTH_ORIGINS as string | undefined;
+  if (extraRaw) {
+    const allowedSet = new Set(
+      extraRaw
+        .split(',')
+        .map((s) => s.trim().replace(/\/+$/, '').toLowerCase())
+        .filter(Boolean)
+    );
+    if (allowedSet.has(origin.toLowerCase())) return true;
+  }
   try {
     const parsed = new URL(origin);
     const host = parsed.hostname.toLowerCase();
-    return host === 'localhost' || host === '127.0.0.1' || host.endsWith('.run.app');
+    return host === 'localhost' || host === '127.0.0.1';
   } catch {
     return false;
   }
@@ -275,12 +363,51 @@ function loadGoogleIdentityScript(): Promise<void> {
   });
 }
 
+async function signInWithFirebaseGoogleToken(
+  idToken: string
+): Promise<{ user: AuthUser; profile: UserProfile | null }> {
+  const res = await fetch('/api/auth/firebase', {
+    method: 'POST',
+    headers: CLIENT_HEADERS,
+    body: JSON.stringify({ idToken }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Unable to complete Google sign-in.');
+  }
+  return {
+    user: data.user as AuthUser,
+    profile: (data.profile as UserProfile) || null,
+  };
+}
+
+function mapFirebaseGoogleError(err: unknown): Error {
+  const code =
+    err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
+  if (code === 'auth/popup-blocked') {
+    return new Error(
+      'Popup was blocked by your browser. Allow popups for this site and try again.'
+    );
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return new Error('Google sign-in window was closed before completing.');
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return new Error('Google Sign-In is not authorized for this domain yet.');
+  }
+  if (code === 'auth/network-request-failed') {
+    return new Error('Network error while connecting to Google Sign-In. Please try again.');
+  }
+  if (err instanceof Error) return err;
+  return new Error('Google sign-in could not be completed.');
+}
+
 export async function signInWithGoogle(): Promise<{
   user: AuthUser | null;
   profile: UserProfile | null;
   redirected?: boolean;
 }> {
-  const cfg = await getAuthConfig();
+  const cfg = resolvedAuthConfig ?? (await getAuthConfig());
 
   if (cfg.mode === 'supabase') {
     const supabase = await getSupabaseClient();
@@ -384,6 +511,19 @@ export async function signInWithGoogle(): Promise<{
     return { user: session.user, profile: session.profile };
   }
 
+  if (cfg.firebaseConfig) {
+    try {
+      const runtime = resolvedFirebaseRuntime ?? (await preloadFirebaseAuth(cfg.firebaseConfig));
+      const provider = new runtime.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const credential = await runtime.signInWithPopup(runtime.auth, provider);
+      const idToken = await credential.user.getIdToken();
+      return await signInWithFirebaseGoogleToken(idToken);
+    } catch (err) {
+      throw mapFirebaseGoogleError(err);
+    }
+  }
+
   if (cfg.googleClientId) {
     await loadGoogleIdentityScript();
     const gsi = (
@@ -438,6 +578,26 @@ export async function signInWithGoogle(): Promise<{
   );
 }
 
+export async function checkUsernameAvailability(username: string): Promise<boolean> {
+  const clean = username.trim().toLowerCase();
+  if (!clean) return true;
+  if (!/^[a-z0-9_.-]{2,32}$/.test(clean)) return false;
+  const cfg = await getAuthConfig();
+  if (cfg.mode === 'supabase') {
+    const supabase = await getSupabaseClient();
+    if (!supabase) return true;
+    const { data, error } = await supabase.rpc('check_username_available', {
+      candidate_username: clean,
+    });
+    if (error || typeof data !== 'boolean') return true;
+    return data;
+  }
+  const res = await fetch(`/api/auth/username-available?username=${encodeURIComponent(clean)}`);
+  if (!res.ok) return true;
+  const data = (await res.json()) as { available?: boolean };
+  return data.available !== false;
+}
+
 export async function signUpWithEmail(params: {
   email?: string;
   phone?: string;
@@ -449,6 +609,13 @@ export async function signUpWithEmail(params: {
   profile: UserProfile | null;
   needsEmailConfirmation: boolean;
 }> {
+  const cleanUsername = params.username?.trim().toLowerCase() || '';
+  if (cleanUsername && !/^[a-z0-9_.-]{2,32}$/.test(cleanUsername)) {
+    throw new Error(
+      'Username must be 2–32 characters using letters, numbers, underscores, dots, or hyphens.'
+    );
+  }
+
   const cfg = await getAuthConfig();
   if (cfg.mode === 'supabase') {
     const supabase = await getSupabaseClient();
@@ -457,6 +624,12 @@ export async function signUpWithEmail(params: {
     const phoneVal = params.phone?.trim() || '';
     if (!emailVal && !phoneVal) {
       throw new Error('Provide an email address or phone number.');
+    }
+    if (cleanUsername) {
+      const available = await checkUsernameAvailability(cleanUsername);
+      if (!available) {
+        throw new Error('That username is already taken. Choose another handle.');
+      }
     }
     const signUpPayload = emailVal
       ? {
@@ -493,12 +666,12 @@ export async function signUpWithEmail(params: {
       phone: data.user.phone || phoneVal || null,
     };
     let profile = await fetchUserProfile(user);
-    if (params.displayName?.trim() || params.username?.trim() || phoneVal) {
+    if (params.displayName?.trim() || cleanUsername || phoneVal) {
       profile = await saveUserProfile(user, {
         displayName: params.displayName?.trim() || null,
-        username: params.username?.trim().toLowerCase() || null,
+        username: cleanUsername || null,
         phone: phoneVal || null,
-      }).catch(() => profile);
+      });
     }
     return { user, profile, needsEmailConfirmation: false };
   }
@@ -571,6 +744,9 @@ export async function updateAccountPassword(params: {
 
 export async function signOutAccount(): Promise<void> {
   const cfg = await getAuthConfig();
+  if (resolvedFirebaseRuntime) {
+    await resolvedFirebaseRuntime.signOut(resolvedFirebaseRuntime.auth).catch(() => {});
+  }
   if (cfg.mode === 'supabase') {
     const supabase = await getSupabaseClient();
     if (supabase) {
@@ -621,7 +797,16 @@ export async function saveUserProfile(
 
     const payload: Record<string, unknown> = { id: user.id };
     if (patch.phone !== undefined) payload.phone = patch.phone;
-    if (patch.username !== undefined) payload.username = patch.username;
+    if (patch.username !== undefined) {
+      const normalized = patch.username ? patch.username.trim().toLowerCase() : null;
+      if (normalized) {
+        const available = await checkUsernameAvailability(normalized);
+        if (!available) {
+          throw new Error('That username is already taken. Choose another handle.');
+        }
+      }
+      payload.username = normalized;
+    }
     if (patch.displayName !== undefined) payload.display_name = patch.displayName;
     if (patch.bio !== undefined) payload.bio = patch.bio;
     if (patch.preferredClimate !== undefined) payload.preferred_climate = patch.preferredClimate;
@@ -635,6 +820,13 @@ export async function saveUserProfile(
       .single();
 
     if (error) {
+      const lowerMsg = String(error.message || '').toLowerCase();
+      if (error.code === '23505' || lowerMsg.includes('unique') || lowerMsg.includes('duplicate')) {
+        if (lowerMsg.includes('username')) {
+          throw new Error('That username is already taken. Choose another handle.');
+        }
+        throw new Error('That handle or contact value is already used by another account.');
+      }
       throw new Error(error.message || 'Unable to update profile.');
     }
     return mapSupabaseProfile(data as Record<string, unknown>, user);

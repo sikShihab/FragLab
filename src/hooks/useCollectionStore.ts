@@ -15,6 +15,7 @@ import type {
   AuthMode,
   AuthUser,
   Fragrance,
+  NextBuyPriority,
   ShelfEntry,
   UserFragranceEntryRecord,
   UserProfile,
@@ -32,6 +33,14 @@ function readStorage<T>(key: string, fallback: T): T {
     return JSON.parse(raw) as T;
   } catch {
     return fallback;
+  }
+}
+
+function writeStorage<T>(key: string, value: T): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage access issues
   }
 }
 
@@ -67,14 +76,21 @@ function shelfEntryToRecord(
   };
 }
 
+function parseNextBuyPriority(raw?: string | null): NextBuyPriority {
+  if (raw === 'Must Buy Next' || raw === 'Shortlist' || raw === 'Sample First') {
+    return raw;
+  }
+  return 'Must Buy Next';
+}
+
 function wishlistEntryToRecord(
   entry: WishlistEntry
 ): Omit<UserFragranceEntryRecord, 'id' | 'userId' | 'updatedAt'> {
   return {
     fragranceId: entry.fragrance.id,
     category: 'wishlist',
-    format: 'Full Bottle',
-    shelfName: 'Sampling Queue',
+    format: entry.targetFormat || 'Full Bottle',
+    shelfName: parseNextBuyPriority(entry.priority),
     batchCode: null,
     wearNotes: entry.note.trim() || null,
     personalRating: null,
@@ -91,19 +107,23 @@ export function useCollectionStore() {
   const [authLoading, setAuthLoading] = useState(true);
   const [syncingCollection, setSyncingCollection] = useState(false);
   const [recoveryRequested, setRecoveryRequested] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   const [wishlist, setWishlist] = useState<WishlistEntry[]>(() => readStorage(WISHLIST_KEY, []));
   const [shelf, setShelf] = useState<ShelfEntry[]>(() => readStorage(SHELF_KEY, []));
   const [compare, setCompare] = useState<Fragrance[]>(() => readStorage(COMPARE_KEY, []));
 
   const authUserRef = useRef<AuthUser | null>(null);
+  const explicitSignOutRef = useRef(false);
   const shelfRef = useRef<ShelfEntry[]>(shelf);
   const wishlistRef = useRef<WishlistEntry[]>(wishlist);
+  const compareRef = useRef<Fragrance[]>(compare);
   const debounceTimersRef = useRef<Map<string, number>>(new Map());
 
   authUserRef.current = authUser;
   shelfRef.current = shelf;
   wishlistRef.current = wishlist;
+  compareRef.current = compare;
 
   // Hydrate DB collection on login or session restore & merge any guest items safely
   const hydrateUserCollection = useCallback(
@@ -132,6 +152,8 @@ export function useCollectionStore() {
             nextWishlist.push({
               fragrance: frag,
               note: rec.wearNotes || '',
+              priority: parseNextBuyPriority(rec.shelfName),
+              targetFormat: rec.format || 'Full Bottle',
               addedAt: rec.createdAt || new Date().toISOString(),
             });
           } else {
@@ -218,14 +240,17 @@ export function useCollectionStore() {
         setRecoveryRequested(true);
       },
       () => {
-        if (authUserRef.current) {
+        if (authUserRef.current && !explicitSignOutRef.current) {
+          // Persist local draft state before tearing down expired auth session
+          writeStorage(SHELF_KEY, shelfRef.current);
+          writeStorage(WISHLIST_KEY, wishlistRef.current);
+          writeStorage(COMPARE_KEY, compareRef.current);
           setAuthUser(null);
           setAuthProfile(null);
-          setShelf([]);
-          setWishlist([]);
-          setCompare([]);
-          clearGuestStorage();
+          setSessionExpired(true);
+          toast.error('Session expired — your shelf & Next Buy drafts are saved locally. Sign in to resume syncing.');
         }
+        explicitSignOutRef.current = false;
       }
     ).then((cleanup) => {
       unsub = cleanup;
@@ -283,6 +308,7 @@ export function useCollectionStore() {
     async (user: AuthUser, profile: UserProfile | null) => {
       setAuthUser(user);
       setAuthProfile(profile);
+      setSessionExpired(false);
       await hydrateUserCollection(user, true);
     },
     [hydrateUserCollection]
@@ -325,6 +351,7 @@ export function useCollectionStore() {
   );
 
   const signOutAndResetLocal = useCallback(async () => {
+    explicitSignOutRef.current = true;
     // Clear any pending debounced writes before ending session
     for (const timer of debounceTimersRef.current.values()) {
       window.clearTimeout(timer);
@@ -335,6 +362,7 @@ export function useCollectionStore() {
     setAuthUser(null);
     setAuthProfile(null);
     setRecoveryRequested(false);
+    setSessionExpired(false);
     // Clear only local/in-memory UI state; never delete DB rows in profiles or user_fragrance_entries
     setWishlist([]);
     setShelf([]);
@@ -361,12 +389,12 @@ export function useCollectionStore() {
   const toggleWishlist = useCallback((fragrance: Fragrance) => {
     const exists = wishlistRef.current.some((entry) => entry.fragrance.id === fragrance.id);
     if (exists) {
-      toast(`${fragrance.name} removed from Wishlist`);
+      toast(`${fragrance.name} removed from Next Buy list`);
       setWishlist((prev) => prev.filter((entry) => entry.fragrance.id !== fragrance.id));
       const user = authUserRef.current;
       if (user) {
         deleteUserEntry(user.id, fragrance.id, 'wishlist').catch(() => {
-          toast.error('Could not remove wishlist entry from account.');
+          toast.error('Could not remove Next Buy entry from account.');
         });
       }
       return;
@@ -375,39 +403,56 @@ export function useCollectionStore() {
     const created: WishlistEntry = {
       fragrance,
       note: '',
+      priority: 'Must Buy Next',
+      targetFormat: 'Full Bottle',
       addedAt: new Date().toISOString(),
     };
-    toast.success(`Saved ${fragrance.name} to Wishlist`);
+    toast.success(`Added ${fragrance.name} to Next Buy list`);
     setWishlist((prev) => [created, ...prev]);
 
     const user = authUserRef.current;
     if (user) {
       upsertUserEntries(user.id, [wishlistEntryToRecord(created)]).catch(() => {
-        toast.error('Could not save wishlist entry to account.');
+        toast.error('Could not save Next Buy entry to account.');
       });
     }
   }, []);
 
-  const updateWishlistNote = useCallback(
-    (id: string, note: string) => {
-      let updatedEntry: WishlistEntry | null = null;
+  const updateWishlistEntry = useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<WishlistEntry, 'note' | 'priority' | 'targetFormat'>>
+    ) => {
+      const existing = wishlistRef.current.find((entry) => entry.fragrance.id === id);
+      if (!existing) return;
+
+      const updatedEntry: WishlistEntry = { ...existing, ...patch };
       setWishlist((prev) =>
-        prev.map((entry) => {
-          if (entry.fragrance.id !== id) return entry;
-          updatedEntry = { ...entry, note };
-          return updatedEntry;
-        })
+        prev.map((entry) => (entry.fragrance.id === id ? updatedEntry : entry))
       );
 
       const user = authUserRef.current;
-      if (user && updatedEntry) {
-        const snapshot = updatedEntry;
+      if (!user) return;
+
+      const isTextEdit = patch.note !== undefined;
+      if (isTextEdit) {
         scheduleDebouncedPersist(`wish:${id}`, () =>
-          upsertUserEntries(user.id, [wishlistEntryToRecord(snapshot)])
+          upsertUserEntries(user.id, [wishlistEntryToRecord(updatedEntry)])
         );
+      } else {
+        upsertUserEntries(user.id, [wishlistEntryToRecord(updatedEntry)]).catch(() => {
+          toast.error('Could not save Next Buy update to account.');
+        });
       }
     },
     [scheduleDebouncedPersist]
+  );
+
+  const updateWishlistNote = useCallback(
+    (id: string, note: string) => {
+      updateWishlistEntry(id, { note });
+    },
+    [updateWishlistEntry]
   );
 
   const toggleShelf = useCallback((fragrance: Fragrance) => {
@@ -576,7 +621,7 @@ export function useCollectionStore() {
     const alreadyOnShelf = shelfRef.current.some((entry) => entry.fragrance.id === fragrance.id);
     const created: ShelfEntry = {
       fragrance,
-      format: 'Full Bottle',
+      format: existingWish?.targetFormat || 'Full Bottle',
       personalRating: null,
       occasion: existingWish?.note || '',
       wearNotes: existingWish?.note || '',
@@ -588,7 +633,7 @@ export function useCollectionStore() {
     };
 
     if (!alreadyOnShelf) {
-      toast.success(`Moved ${fragrance.name} to Perfume Shelf`);
+      toast.success(`Moved ${fragrance.name} from Next Buy to Shelf`);
       setShelf((prev) => [created, ...prev]);
     }
 
@@ -629,6 +674,8 @@ export function useCollectionStore() {
     authLoading,
     syncingCollection,
     recoveryRequested,
+    sessionExpired,
+    dismissSessionExpired: () => setSessionExpired(false),
     clearRecoveryRequested: () => setRecoveryRequested(false),
     completeAuthentication,
     refreshProfile,
@@ -641,6 +688,7 @@ export function useCollectionStore() {
     isOnShelf,
     isCompared,
     toggleWishlist,
+    updateWishlistEntry,
     updateWishlistNote,
     toggleShelf,
     updateShelfEntry,

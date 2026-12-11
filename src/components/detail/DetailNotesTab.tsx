@@ -1,7 +1,12 @@
-import { ExternalLink, Sparkles } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { motion } from 'motion/react';
 import { getSwatchHex } from '../../lib/atmosphere';
+import { getNoteProfile } from '../../lib/noteLibrary';
+import { buildConciseMonographCopy } from '../../lib/sanitizeCopy';
 import type { Fragrance, ScentoPortrait } from '../../types/fragrance';
 import { FragranceImageFrame } from '../FragranceImageFrame';
+import { NoteThumbnail } from '../notes/NoteThumbnail';
+import { NoteDistributionChart } from './NoteDistributionChart';
 import type { PyramidTier } from './detailHelpers';
 
 interface DetailNotesTabProps {
@@ -12,7 +17,6 @@ interface DetailNotesTabProps {
   topNotes: string[];
   middleNotes: string[];
   baseNotes: string[];
-  safeScentoPageUrl: string | null;
   hoveredTier: PyramidTier;
   onHoverTier: (tier: PyramidTier) => void;
   activeNote: string | null;
@@ -23,6 +27,8 @@ interface DetailNotesTabProps {
   onSelectSimilar: (fragrance: Fragrance) => void;
 }
 
+const PYRAMID_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
 export function DetailNotesTab({
   detail,
   scentoPortrait,
@@ -31,7 +37,6 @@ export function DetailNotesTab({
   topNotes,
   middleNotes,
   baseNotes,
-  safeScentoPageUrl,
   hoveredTier,
   onHoverTier,
   activeNote,
@@ -51,9 +56,11 @@ export function DetailNotesTab({
     notes: string[];
   }[] = [
     { key: 'top', title: 'Top', subtitle: 'Opening minutes', notes: topNotes },
-    { key: 'heart', title: 'Heart', subtitle: 'Core hours', notes: middleNotes },
+    { key: 'heart', title: 'Middle', subtitle: 'Core hours', notes: middleNotes },
     { key: 'base', title: 'Base', subtitle: 'Skin drydown', notes: baseNotes },
   ];
+
+  const visiblePyramidLayers = pyramidLayers.filter((layer) => layer.notes.length > 0);
 
   const accordLines = detail.mainAccords.slice(0, 6).map((accord, idx) => ({
     label: accord.charAt(0).toUpperCase() + accord.slice(1),
@@ -61,17 +68,25 @@ export function DetailNotesTab({
     color: getSwatchHex(accord),
   }));
 
+  const activeNoteProfile = activeNote ? getNoteProfile(activeNote) : null;
+  const conciseSummary = buildConciseMonographCopy({
+    description: detail.description,
+    scentoLede: scentoPortrait?.lede,
+    tastingNote,
+    hasPyramid,
+  });
+
   return (
     <>
       {(detail.classification?.inspiredBy ||
         (detail.classification?.dupes && detail.classification.dupes.length > 0) ||
         detail.classification?.tier) && (
-        <div className="mt-5 rounded-[8px] border-2 border-black bg-[#F4F4F5] p-4 text-black">
+        <div className="mt-4 rounded-[8px] border-2 border-black bg-[#F4F4F5] p-3.5 text-black sm:mt-5 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[var(--accent-primary)]">
+            <span className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.14em] text-[#475569]">
               Lineage &amp; House Tier
             </span>
-            <span className="font-mono-tabular text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+            <span className="font-mono-tabular text-[11px] font-normal uppercase tracking-wider text-[#334155]">
               {detail.classification?.tier === 'dupe'
                 ? 'Inspired House'
                 : detail.classification?.tier}
@@ -80,13 +95,13 @@ export function DetailNotesTab({
 
           {detail.classification?.inspiredBy && (
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-[var(--text-secondary)]">
+              <span className="text-xs font-normal text-[#475569]">
                 Inspired by OG:
               </span>
               <button
                 type="button"
                 onClick={() => onJumpToId(detail.classification!.inspiredBy!.id)}
-                className="lg-btn px-3.5 py-1 text-xs font-semibold text-[var(--accent-primary)]"
+                className="lg-btn px-3 py-1 text-[11px] font-medium text-black"
               >
                 {detail.classification.inspiredBy.brandName} ·{' '}
                 {detail.classification.inspiredBy.name} →
@@ -96,7 +111,7 @@ export function DetailNotesTab({
 
           {detail.classification?.dupes && detail.classification.dupes.length > 0 && (
             <div className="mt-2.5">
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="text-xs font-normal text-[#475569]">
                 Tracked Dupes ({detail.classification.dupes.length}):
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -105,7 +120,7 @@ export function DetailNotesTab({
                     key={dupe.id}
                     type="button"
                     onClick={() => onJumpToId(dupe.id)}
-                    className="lg-pill lg-pill-idle px-3 py-1 text-xs font-medium text-[var(--text-primary)]"
+                    className="lg-pill lg-pill-idle px-2.5 py-1 text-[11px] font-normal text-black"
                   >
                     {dupe.brandName} · {dupe.name}
                   </button>
@@ -116,111 +131,88 @@ export function DetailNotesTab({
         </div>
       )}
 
-      {(tastingNote || detail.description) && (
-        <div className="mt-5 space-y-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-          {tastingNote && <p className="text-[var(--text-primary)]">{tastingNote}</p>}
-          {detail.description && <p>{detail.description}</p>}
-        </div>
+      {conciseSummary && (
+        <p className="mt-4 text-sm font-normal leading-relaxed text-[#334155] sm:mt-5">
+          {conciseSummary}
+        </p>
       )}
 
       {loadingScento && !scentoPortrait && (
-        <div className="mt-5 border-t border-[var(--border-hairline)] pt-4">
-          <div className="h-3 w-36 animate-pulse rounded bg-[var(--bg-surface)]" />
-          <div className="mt-2 h-10 w-full animate-pulse rounded bg-[var(--bg-surface)]" />
+        <div className="mt-4 border-t border-black/15 pt-4">
+          <div className="h-3 w-36 animate-pulse rounded bg-[#E4E4E7]" />
+          <div className="mt-2 h-8 w-full animate-pulse rounded bg-[#E4E4E7]" />
         </div>
       )}
 
-      {scentoPortrait && (
-        <div className="mt-5 border-t border-[var(--border-hairline)] pt-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
-              Editorial Study
+      {scentoPortrait &&
+        (scentoPortrait.detail.family ||
+          scentoPortrait.detail.subfamily ||
+          scentoPortrait.detail.character_words.length > 0 ||
+          (scentoPortrait.detail.wears &&
+            (scentoPortrait.detail.wears.seasons.length > 0 ||
+              scentoPortrait.detail.wears.hours.length > 0)) ||
+          scentoPortrait.detail.signature_materials.length > 0) && (
+          <div className="mt-4 border-t border-black/15 pt-4 sm:mt-5 sm:pt-5">
+            <h3 className="font-mono-tabular text-[11px] font-medium uppercase tracking-[0.14em] text-[#475569]">
+              Olfactory Notes
             </h3>
-            {scentoPortrait.cite && (
-              <span className="text-[11px] text-[var(--text-muted)]">{scentoPortrait.cite}</span>
-            )}
-          </div>
 
-          {scentoPortrait.lede && (
-            <p className="mt-2 font-display text-lg leading-snug text-[var(--text-primary)]">
-              {scentoPortrait.lede}
-            </p>
-          )}
-
-          <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 text-xs sm:grid-cols-2">
-            {(scentoPortrait.detail.family || scentoPortrait.detail.subfamily) && (
-              <div>
-                <dt className="text-[var(--text-muted)]">Family</dt>
-                <dd className="mt-0.5 text-[var(--text-primary)]">
-                  {[scentoPortrait.detail.family, scentoPortrait.detail.subfamily]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </dd>
-              </div>
-            )}
-
-            {scentoPortrait.detail.character_words.length > 0 && (
-              <div>
-                <dt className="text-[var(--text-muted)]">Texture</dt>
-                <dd className="mt-0.5 capitalize text-[var(--text-primary)]">
-                  {scentoPortrait.detail.character_words.join(' · ')}
-                </dd>
-              </div>
-            )}
-
-            {scentoPortrait.detail.wears &&
-              (scentoPortrait.detail.wears.seasons.length > 0 ||
-                scentoPortrait.detail.wears.hours.length > 0) && (
+            <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
+              {(scentoPortrait.detail.family || scentoPortrait.detail.subfamily) && (
                 <div>
-                  <dt className="text-[var(--text-muted)]">Season &amp; Hour</dt>
-                  <dd className="mt-0.5 capitalize text-[var(--text-primary)]">
-                    {[
-                      ...scentoPortrait.detail.wears.seasons,
-                      ...scentoPortrait.detail.wears.hours,
-                    ].join(' · ')}
+                  <dt className="font-normal text-[#475569]">Family</dt>
+                  <dd className="mt-0.5 font-normal text-black">
+                    {[scentoPortrait.detail.family, scentoPortrait.detail.subfamily]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </dd>
                 </div>
               )}
 
-            {scentoPortrait.detail.signature_materials.length > 0 && (
-              <div>
-                <dt className="text-[var(--text-muted)]">Signature Materials</dt>
-                <dd className="mt-0.5 text-[var(--text-primary)]">
-                  {scentoPortrait.detail.signature_materials.join(' · ')}
-                </dd>
-              </div>
-            )}
-          </dl>
-
-          {(safeScentoPageUrl || scentoPortrait.further_reading.length > 0) && (
-            <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-              {safeScentoPageUrl && scentoPortrait.scento_page && (
-                <a
-                  href={safeScentoPageUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-[var(--accent-primary)] hover:underline"
-                >
-                  <span>{scentoPortrait.scento_page.label}</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
+              {scentoPortrait.detail.character_words.length > 0 && (
+                <div>
+                  <dt className="font-normal text-[#475569]">Texture</dt>
+                  <dd className="mt-0.5 font-normal capitalize text-black">
+                    {scentoPortrait.detail.character_words.join(' · ')}
+                  </dd>
+                </div>
               )}
-              {scentoPortrait.further_reading.slice(0, 3).map((link) => (
-                <a
-                  key={link.url}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
-                >
-                  <span>{link.label}</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+
+              {scentoPortrait.detail.wears &&
+                (scentoPortrait.detail.wears.seasons.length > 0 ||
+                  scentoPortrait.detail.wears.hours.length > 0) && (
+                  <div>
+                    <dt className="font-normal text-[#475569]">Season &amp; Hour</dt>
+                    <dd className="mt-0.5 font-normal capitalize text-black">
+                      {[
+                        ...scentoPortrait.detail.wears.seasons,
+                        ...scentoPortrait.detail.wears.hours,
+                      ].join(' · ')}
+                    </dd>
+                  </div>
+                )}
+
+              {scentoPortrait.detail.signature_materials.length > 0 && (
+                <div>
+                  <dt className="font-normal text-[#475569]">Signature Materials</dt>
+                  <dd className="mt-0.5 font-normal text-black">
+                    {scentoPortrait.detail.signature_materials.join(' · ')}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        )}
+
+      <NoteDistributionChart
+        key={`dist-${detail.id}`}
+        topNotes={topNotes}
+        middleNotes={middleNotes}
+        baseNotes={baseNotes}
+        allNotes={detail.allNotes}
+        hoveredTier={hoveredTier}
+        onHoverTier={onHoverTier}
+      />
 
       <div className="mt-6 border-t border-[var(--border-hairline)] pt-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -228,24 +220,33 @@ export function DetailNotesTab({
             Note Pyramid
           </h3>
           <span className="text-[11px] text-[var(--text-muted)]">
-            Click any ingredient to cross-reference
+            Click any ingredient to read its profile &amp; cross-reference
           </span>
         </div>
 
         {hasPyramid ? (
-          <div className="mt-3 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
-            {pyramidLayers.map((layer) => {
-              if (layer.notes.length === 0) return null;
+          <div
+            key={`pyramid-${detail.id}`}
+            className="mt-3 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]"
+          >
+            {visiblePyramidLayers.map((layer, layerIdx) => {
               const isHighlighted = hoveredTier === layer.key;
               const dimmed = hoveredTier !== null && !isHighlighted;
+              const tierDelay = layerIdx * 0.1;
+
               return (
-                <div
+                <motion.div
                   key={layer.key}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: dimmed ? 0.55 : 1, y: 0 }}
+                  transition={{
+                    duration: 0.28,
+                    delay: hoveredTier === null ? tierDelay : 0,
+                    ease: PYRAMID_EASE,
+                  }}
                   onMouseEnter={() => onHoverTier(layer.key)}
                   onMouseLeave={() => onHoverTier(null)}
-                  className={`grid grid-cols-1 gap-2 py-3.5 transition-opacity sm:grid-cols-12 sm:items-baseline ${
-                    dimmed ? 'opacity-55' : 'opacity-100'
-                  }`}
+                  className="grid grid-cols-1 gap-2.5 py-3.5 sm:grid-cols-12 sm:items-center"
                 >
                   <div className="sm:col-span-4">
                     <p className="font-display text-lg font-semibold text-[var(--text-primary)]">
@@ -254,46 +255,68 @@ export function DetailNotesTab({
                     <p className="text-[11px] text-[var(--text-muted)]">{layer.subtitle}</p>
                   </div>
 
-                  <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs sm:col-span-8">
-                    {layer.notes.map((note) => {
+                  <div className="flex flex-wrap items-center gap-2 text-xs sm:col-span-8">
+                    {layer.notes.map((note, noteIdx) => {
                       const selected = activeNote?.toLowerCase() === note.toLowerCase();
+                      const noteDelay = tierDelay + 0.04 + Math.min(noteIdx, 10) * 0.032;
                       return (
-                        <button
+                        <motion.button
                           key={note}
                           type="button"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: 0.24,
+                            delay: noteDelay,
+                            ease: PYRAMID_EASE,
+                          }}
                           onClick={() => onToggleNote(selected ? null : note)}
-                          className={`border-b pb-0.5 transition-colors ${
+                          aria-pressed={selected}
+                          className={`group inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-1 text-left transition-colors ${
                             selected
-                              ? 'border-[var(--accent-primary)] font-semibold text-[var(--accent-primary)]'
-                              : 'border-[var(--border-hairline-strong)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]'
+                              ? 'border-black bg-[#CCFF00] font-semibold text-black shadow-[2px_2px_0_0_#000]'
+                              : 'border-transparent bg-transparent text-[var(--text-primary)] hover:border-black/25 hover:bg-[#F4F4F5]'
                           }`}
                         >
-                          {note}
-                        </button>
+                          <NoteThumbnail note={note} size="sm" />
+                          <span className="leading-none">{note}</span>
+                        </motion.button>
                       );
                     })}
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
         ) : detail.allNotes.length > 0 ? (
-          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-xs">
-            {detail.allNotes.map((note) => {
+          <div
+            key={`notes-flat-${detail.id}`}
+            className="mt-3 flex flex-wrap items-center gap-2 text-xs"
+          >
+            {detail.allNotes.map((note, noteIdx) => {
               const selected = activeNote?.toLowerCase() === note.toLowerCase();
               return (
-                <button
+                <motion.button
                   key={note}
                   type="button"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.24,
+                    delay: Math.min(noteIdx, 14) * 0.028,
+                    ease: PYRAMID_EASE,
+                  }}
                   onClick={() => onToggleNote(selected ? null : note)}
-                  className={`border-b pb-0.5 transition-colors ${
+                  aria-pressed={selected}
+                  className={`group inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-1 text-left transition-colors ${
                     selected
-                      ? 'border-[var(--accent-primary)] font-semibold text-[var(--accent-primary)]'
-                      : 'border-[var(--border-hairline-strong)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
+                      ? 'border-black bg-[#CCFF00] font-semibold text-black shadow-[2px_2px_0_0_#000]'
+                      : 'border-transparent bg-transparent text-[var(--text-primary)] hover:border-black/25 hover:bg-[#F4F4F5]'
                   }`}
                 >
-                  {note}
-                </button>
+                  <NoteThumbnail note={note} size="sm" />
+                  <span className="leading-none">{note}</span>
+                </motion.button>
               );
             })}
           </div>
@@ -303,61 +326,102 @@ export function DetailNotesTab({
           </p>
         )}
 
-        {activeNote && (
-          <div className="lg-panel mt-4 rounded-[8px] p-4 text-[var(--text-primary)]">
-            <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--accent-primary)]">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Cross-Reference · {activeNote}</span>
-              </p>
+        {activeNote && activeNoteProfile && (
+          <div className="lg-panel mt-4 rounded-[8px] border-2 border-black bg-white p-3.5 text-black sm:p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <NoteThumbnail note={activeNote} size="lg" className="border-2 border-black" />
+                <div className="min-w-0">
+                  <p className="font-mono-tabular text-[10px] font-normal uppercase tracking-[0.12em] text-[#475569]">
+                    {activeNoteProfile.family} · {activeNoteProfile.typicalTier}
+                  </p>
+                  <h4 className="mt-0.5 font-display text-xl uppercase leading-none text-black sm:text-2xl">
+                    {activeNoteProfile.name}
+                  </h4>
+                  <p className="mt-1 font-mono-tabular text-[11px] font-normal text-[#475569]">
+                    Volatility: {activeNoteProfile.volatility}
+                  </p>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={() => onToggleNote(null)}
-                className="lg-btn px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                className="lg-btn shrink-0 px-2.5 py-1 text-[10px] text-black sm:text-[11px]"
               >
                 Close
               </button>
             </div>
 
-            {loadingNoteMatches ? (
-              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {[1, 2, 3, 4].map((n) => (
-                  <div key={n} className="h-14 animate-pulse rounded-[8px] bg-[#E2E8F0]" />
-                ))}
-              </div>
-            ) : noteMatches.length === 0 ? (
-              <p className="mt-2 text-xs text-[var(--text-secondary)]">
-                No additional photographed entries surfaced for this note.
-              </p>
-            ) : (
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {noteMatches.map((m) => (
+            <p className="mt-3 text-xs font-normal leading-relaxed text-[#334155] sm:text-[13px]">
+              {activeNoteProfile.summary}
+            </p>
+
+            {activeNoteProfile.pairings.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--border-hairline)] pt-3">
+                <span className="mr-1 font-mono-tabular text-[10px] font-bold uppercase tracking-[0.12em] text-[#475569]">
+                  Common Pairings:
+                </span>
+                {activeNoteProfile.pairings.map((pairing) => (
                   <button
-                    key={m.id}
+                    key={pairing}
                     type="button"
-                    onClick={() => onSelectSimilar(m)}
-                    className="flex items-center gap-2.5 border-b border-[var(--border-hairline)] pb-2 text-left hover:border-[var(--accent-primary)]"
+                    onClick={() => onToggleNote(pairing)}
+                    className="inline-flex items-center gap-1 rounded-[4px] border border-black/25 bg-[#F4F4F5] px-2 py-0.5 text-[11px] font-medium text-black transition-colors hover:border-black hover:bg-[#CCFF00]"
                   >
-                    <div className="w-10 shrink-0">
-                      <FragranceImageFrame
-                        name={m.name}
-                        brandName={m.brandName}
-                        image={m.image}
-                        size="thumb"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
-                        {m.brandName}
-                      </p>
-                      <p className="truncate font-display text-base font-semibold text-[var(--text-primary)]">
-                        {m.name}
-                      </p>
-                    </div>
+                    <NoteThumbnail note={pairing} size="xs" />
+                    <span>{pairing}</span>
                   </button>
                 ))}
               </div>
             )}
+
+            <div className="mt-4 border-t border-[var(--border-hairline)] pt-3">
+              <p className="flex items-center gap-1.5 font-mono-tabular text-[11px] font-bold uppercase tracking-[0.12em] text-black">
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Also featuring {activeNote}</span>
+              </p>
+
+              {loadingNoteMatches ? (
+                <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className="h-14 animate-pulse rounded-[8px] bg-[#E2E8F0]" />
+                  ))}
+                </div>
+              ) : noteMatches.length === 0 ? (
+                <p className="mt-2 text-xs text-[var(--text-secondary)]">
+                  No additional photographed entries surfaced for this note.
+                </p>
+              ) : (
+                <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {noteMatches.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => onSelectSimilar(m)}
+                      className="flex items-center gap-2.5 border-b border-[var(--border-hairline)] pb-2 text-left hover:border-[var(--accent-primary)]"
+                    >
+                      <div className="w-10 shrink-0">
+                        <FragranceImageFrame
+                          name={m.name}
+                          brandName={m.brandName}
+                          image={m.image}
+                          size="thumb"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
+                          {m.brandName}
+                        </p>
+                        <p className="truncate font-display text-base font-semibold text-[var(--text-primary)]">
+                          {m.name}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

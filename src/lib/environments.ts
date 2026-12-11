@@ -44,8 +44,8 @@ export const ENVIRONMENTS: Record<EnvironmentKey, EnvironmentConfig> = {
   },
   concierge: {
     key: 'concierge',
-    label: 'Advisor',
-    tagline: 'Olfactory Advisor & Finder',
+    label: 'FragAsk',
+    tagline: 'FragAsk & Scent Finder',
     ...DISRUPTOR_ENVIRONMENT,
   },
   account: {
@@ -62,6 +62,9 @@ export function getEnvironmentForView(view: AppView): EnvironmentConfig {
     case 'catalog':
     case 'discovery':
     case 'stories':
+    case 'perfumers':
+    case 'houses':
+    case 'about':
       return ENVIRONMENTS.discover;
     case 'dashboard':
     case 'shelf':
@@ -88,6 +91,9 @@ export const ALL_APP_VIEWS: AppView[] = [
   'catalog',
   'discovery',
   'stories',
+  'perfumers',
+  'houses',
+  'about',
   'dashboard',
   'shelf',
   'wishlist',

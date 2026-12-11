@@ -93,6 +93,11 @@ export interface CatalogFacets {
   genders: { name: string; count: number }[];
   accords: { name: string; count: number }[];
   notes: { name: string; count: number }[];
+  pyramidNotes?: {
+    top: { name: string; count: number }[];
+    heart: { name: string; count: number }[];
+    base: { name: string; count: number }[];
+  };
   yearRange: { min: number | null; max: number | null };
 }
 
@@ -116,6 +121,9 @@ export interface CatalogQueryFilters {
   accord: string;
   note: string;
   notes: string[];
+  topNotes?: string[];
+  middleNotes?: string[];
+  baseNotes?: string[];
   category: CatalogCategory;
   yearMin: string;
   yearMax: string;
@@ -150,12 +158,19 @@ export type AppView =
   | 'analytics'
   | 'ask'
   | 'finder'
+  | 'perfumers'
+  | 'houses'
+  | 'about'
   | 'account'
   | 'login';
+
+export type NextBuyPriority = 'Must Buy Next' | 'Shortlist' | 'Sample First';
 
 export interface WishlistEntry {
   fragrance: Fragrance;
   note: string;
+  priority?: NextBuyPriority;
+  targetFormat?: 'Full Bottle' | 'Decant' | 'Sample';
   addedAt: string;
 }
 
@@ -270,6 +285,30 @@ export interface AskHistoryTurn {
   text: string;
 }
 
+export interface AdvisorShelfItemContext {
+  id: string;
+  name: string;
+  brandName: string;
+  format?: string;
+  shelfName?: string;
+  mainAccords?: string[];
+  allNotes?: string[];
+  personalRating?: number | null;
+  wearCount?: number;
+  wearNotes?: string | null;
+}
+
+export interface AdvisorNextBuyItemContext {
+  id: string;
+  name: string;
+  brandName: string;
+  priority?: string;
+  targetFormat?: string;
+  note?: string | null;
+  mainAccords?: string[];
+  allNotes?: string[];
+}
+
 export interface AskResponse {
   source?: 'gemini' | 'archive';
   aiConfigured?: boolean;
@@ -365,4 +404,57 @@ export interface ReleaseSyncStatus {
   lastError?: string | null;
   lastResult: ReleaseSyncResult | null;
   recent2025PlusCount: number;
+}
+
+export interface DirectoryFragrancePreview {
+  id: string;
+  name: string;
+  brandName: string;
+  releaseYear: number | null;
+  ratingValue: number | null;
+  image: FragranceImageRef | null;
+}
+
+export interface PerfumerDirectoryItem {
+  name: string;
+  fragranceCount: number;
+  avgRating: number | null;
+  topAccords: string[];
+  topBrands: string[];
+  firstYear: number | null;
+  lastYear: number | null;
+  previews: DirectoryFragrancePreview[];
+  imageUrl?: string | null;
+  imageSource?: string | null;
+}
+
+export interface PerfumerDirectoryResponse {
+  items: PerfumerDirectoryItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface HouseDirectoryItem {
+  name: string;
+  fragranceCount: number;
+  country: string | null;
+  tier: 'niche' | 'designer' | 'dupe' | 'atelier';
+  avgRating: number | null;
+  topAccords: string[];
+  topPerfumers: string[];
+  firstYear: number | null;
+  lastYear: number | null;
+  previews: DirectoryFragrancePreview[];
+  imageUrl?: string | null;
+  imageSource?: string | null;
+}
+
+export interface HouseDirectoryResponse {
+  items: HouseDirectoryItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }

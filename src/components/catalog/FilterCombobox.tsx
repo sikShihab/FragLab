@@ -122,7 +122,7 @@ export function FilterCombobox({
                 }}
                 className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs hover:bg-[var(--bg-surface)] ${
                   value.toLowerCase() === item.name.toLowerCase()
-                    ? 'bg-[var(--bg-surface)] font-semibold text-[var(--accent-primary)]'
+                    ? 'bg-[#CCFF00] font-medium text-black'
                     : 'text-[var(--text-primary)]'
                 }`}
               >

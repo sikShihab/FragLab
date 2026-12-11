@@ -7,6 +7,15 @@ import { createConfiguredPool, withPgRetry } from './pg-retry.js';
 
 const SQLITE_DB_PATH = path.resolve(process.cwd(), 'data', 'fragrancelab.db');
 
+export class UnverifiedAccountConflictError extends Error {
+  constructor(
+    message = 'An unverified account already exists for this email. Sign in with your password instead.'
+  ) {
+    super(message);
+    this.name = 'UnverifiedAccountConflictError';
+  }
+}
+
 export interface StoredUserProfile {
   id: string;
   email: string;
@@ -92,12 +101,15 @@ export async function ensureUserTables(): Promise<void> {
         password_hash TEXT NOT NULL,
         auth_provider TEXT NOT NULL DEFAULT 'password',
         google_sub TEXT,
+        email_verified BOOLEAN NOT NULL DEFAULT FALSE,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
 
       ALTER TABLE fl_user_accounts ADD COLUMN IF NOT EXISTS auth_provider TEXT NOT NULL DEFAULT 'password';
       ALTER TABLE fl_user_accounts ADD COLUMN IF NOT EXISTS google_sub TEXT;
       ALTER TABLE fl_user_accounts ADD COLUMN IF NOT EXISTS phone TEXT;
+      ALTER TABLE fl_user_accounts ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+      UPDATE fl_user_accounts SET email_verified = TRUE WHERE auth_provider = 'google' AND email_verified = FALSE;
       CREATE UNIQUE INDEX IF NOT EXISTS idx_fl_user_accounts_phone ON fl_user_accounts (phone) WHERE phone IS NOT NULL;
 
       CREATE TABLE IF NOT EXISTS fl_user_sessions (
@@ -118,6 +130,33 @@ export async function ensureUserTables(): Promise<void> {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
 
+      WITH ranked_usernames AS (
+        SELECT
+          id,
+          LOWER(TRIM(username)) AS normalized_username,
+          ROW_NUMBER() OVER (
+            PARTITION BY LOWER(TRIM(username))
+            ORDER BY updated_at ASC, id ASC
+          ) AS rn
+        FROM fl_user_profiles
+        WHERE username IS NOT NULL AND TRIM(username) <> ''
+      )
+      UPDATE fl_user_profiles p
+      SET username = CASE
+        WHEN r.rn = 1 THEN r.normalized_username
+        ELSE LEFT(r.normalized_username, 27) || '_' || SUBSTR(REPLACE(p.id, '-', ''), 1, 4)
+      END
+      FROM ranked_usernames r
+      WHERE p.id = r.id
+        AND p.username IS DISTINCT FROM CASE
+          WHEN r.rn = 1 THEN r.normalized_username
+          ELSE LEFT(r.normalized_username, 27) || '_' || SUBSTR(REPLACE(p.id, '-', ''), 1, 4)
+        END;
+
+      CREATE UNIQUE INDEX IF NOT EXISTS uidx_fl_user_profiles_username_lower
+        ON fl_user_profiles (LOWER(username))
+        WHERE username IS NOT NULL;
+
       CREATE TABLE IF NOT EXISTS fl_user_fragrance_entries (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL REFERENCES fl_user_accounts(id) ON DELETE CASCADE,
@@ -137,6 +176,26 @@ export async function ensureUserTables(): Promise<void> {
       );
 
       CREATE INDEX IF NOT EXISTS idx_fl_user_entries_user ON fl_user_fragrance_entries (user_id, updated_at DESC);
+
+      CREATE TABLE IF NOT EXISTS fl_contact_messages (
+        id TEXT PRIMARY KEY,
+        sender_name TEXT NOT NULL,
+        sender_email TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        message TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS fl_entity_media_cache (
+        entity_type TEXT NOT NULL CHECK (entity_type IN ('perfumer', 'house')),
+        entity_key TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        image_url TEXT,
+        source_label TEXT,
+        expires_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (entity_type, entity_key)
+      );
     `, undefined, 'user-init');
     pgInitialized = true;
     return;
@@ -152,6 +211,7 @@ export async function ensureUserTables(): Promise<void> {
       password_hash TEXT NOT NULL,
       auth_provider TEXT NOT NULL DEFAULT 'password',
       google_sub TEXT,
+      email_verified INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -193,6 +253,26 @@ export async function ensureUserTables(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_fl_sq_user_entries ON fl_user_fragrance_entries (user_id, updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_fl_sq_sessions_expires ON fl_user_sessions (expires_at);
+
+    CREATE TABLE IF NOT EXISTS fl_contact_messages (
+      id TEXT PRIMARY KEY,
+      sender_name TEXT NOT NULL,
+      sender_email TEXT NOT NULL,
+      topic TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS fl_entity_media_cache (
+      entity_type TEXT NOT NULL CHECK (entity_type IN ('perfumer', 'house')),
+      entity_key TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      image_url TEXT,
+      source_label TEXT,
+      expires_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (entity_type, entity_key)
+    );
   `);
   const existingCols = (
     db.prepare(`PRAGMA table_info(fl_user_accounts)`).all() as Array<{ name: string }>
@@ -206,7 +286,35 @@ export async function ensureUserTables(): Promise<void> {
   if (!existingCols.includes('phone')) {
     db.exec(`ALTER TABLE fl_user_accounts ADD COLUMN phone TEXT`);
   }
+  if (!existingCols.includes('email_verified')) {
+    db.exec(`ALTER TABLE fl_user_accounts ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0`);
+    db.exec(`UPDATE fl_user_accounts SET email_verified = 1 WHERE auth_provider = 'google'`);
+  }
   db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_fl_sq_accounts_phone ON fl_user_accounts (phone) WHERE phone IS NOT NULL`);
+
+  // Normalize and deduplicate any existing case-variant usernames before adding case-insensitive unique index
+  const existingProfiles = db
+    .prepare(
+      `SELECT id, username FROM fl_user_profiles WHERE username IS NOT NULL AND TRIM(username) <> '' ORDER BY updated_at ASC, id ASC`
+    )
+    .all() as Array<{ id: string; username: string }>;
+  const seenUsernames = new Set<string>();
+  const updateUsernameStmt = db.prepare(`UPDATE fl_user_profiles SET username = ? WHERE id = ?`);
+  for (const row of existingProfiles) {
+    const clean = row.username.trim().toLowerCase();
+    let target = clean;
+    if (seenUsernames.has(clean)) {
+      const suffix = row.id.replace(/[^a-z0-9]/gi, '').slice(0, 4).toLowerCase() || 'dup';
+      target = `${clean.slice(0, 27)}_${suffix}`;
+    }
+    seenUsernames.add(target);
+    if (target !== row.username) {
+      updateUsernameStmt.run(target, row.id);
+    }
+  }
+  db.exec(
+    `CREATE UNIQUE INDEX IF NOT EXISTS uidx_fl_sq_user_profiles_username_lower ON fl_user_profiles (LOWER(username)) WHERE username IS NOT NULL`
+  );
   sqliteInitialized = true;
 }
 
@@ -261,7 +369,8 @@ export async function createAccount(params: {
 
   if (getStorageBackend() === 'postgres') {
     await pgQuery(
-      `INSERT INTO fl_user_accounts (id, email, phone, password_hash, auth_provider) VALUES ($1, $2, $3, $4, 'password')`,
+      `INSERT INTO fl_user_accounts (id, email, phone, password_hash, auth_provider, email_verified)
+       VALUES ($1, $2, $3, $4, 'password', FALSE)`,
       [userId, normalizedEmail, normalizedPhone, pwHash],
       'create-account'
     );
@@ -275,7 +384,8 @@ export async function createAccount(params: {
 
   const db = getSqliteWriteDb();
   db.prepare(
-    `INSERT INTO fl_user_accounts (id, email, phone, password_hash, auth_provider) VALUES (?, ?, ?, ?, 'password')`
+    `INSERT INTO fl_user_accounts (id, email, phone, password_hash, auth_provider, email_verified)
+     VALUES (?, ?, ?, ?, 'password', 0)`
   ).run(userId, normalizedEmail, normalizedPhone, pwHash);
   db.prepare(
     `INSERT INTO fl_user_profiles (id, username, display_name) VALUES (?, ?, ?)`
@@ -296,19 +406,44 @@ export async function upsertGoogleAccount(params: {
   const avatarUrl = params.avatarUrl?.trim() || null;
 
   if (getStorageBackend() === 'postgres') {
-    const existingRes = await pgQuery<{ id: string; email: string; google_sub: string | null }>(
-      `SELECT id, email, google_sub
+    const bySubRes = await pgQuery<{
+      id: string;
+      email: string;
+      google_sub: string | null;
+      email_verified: boolean;
+    }>(
+      `SELECT id, email, google_sub, email_verified
        FROM fl_user_accounts
-       WHERE google_sub = $1 OR email = $2
+       WHERE google_sub = $1
        LIMIT 1`,
-      [googleSub, normalizedEmail],
-      'google-lookup'
+      [googleSub],
+      'google-lookup-sub'
     );
-    const existing = existingRes.rows[0];
+    const byEmailRes =
+      bySubRes.rows.length > 0
+        ? null
+        : await pgQuery<{
+            id: string;
+            email: string;
+            google_sub: string | null;
+            email_verified: boolean;
+          }>(
+            `SELECT id, email, google_sub, email_verified
+             FROM fl_user_accounts
+             WHERE email = $1
+             LIMIT 1`,
+            [normalizedEmail],
+            'google-lookup-email'
+          );
+
+    const existing = bySubRes.rows[0] || byEmailRes?.rows[0];
     if (existing) {
-      if (!existing.google_sub) {
+      if (!existing.google_sub && !existing.email_verified) {
+        throw new UnverifiedAccountConflictError();
+      }
+      if (!existing.google_sub || !existing.email_verified) {
         await pgQuery(
-          `UPDATE fl_user_accounts SET google_sub = $1 WHERE id = $2`,
+          `UPDATE fl_user_accounts SET google_sub = $1, email_verified = TRUE WHERE id = $2`,
           [googleSub, existing.id],
           'google-link'
         );
@@ -328,8 +463,8 @@ export async function upsertGoogleAccount(params: {
     const userId = crypto.randomUUID();
     const unguessableHash = `!oauth:${crypto.randomBytes(24).toString('hex')}`;
     await pgQuery(
-      `INSERT INTO fl_user_accounts (id, email, password_hash, auth_provider, google_sub)
-       VALUES ($1, $2, $3, 'google', $4)`,
+      `INSERT INTO fl_user_accounts (id, email, password_hash, auth_provider, google_sub, email_verified)
+       VALUES ($1, $2, $3, 'google', $4, TRUE)`,
       [userId, normalizedEmail, unguessableHash, googleSub],
       'google-create-account'
     );
@@ -342,17 +477,30 @@ export async function upsertGoogleAccount(params: {
   }
 
   const db = getSqliteWriteDb();
-  const existing = db
+  const bySub = db
     .prepare(
-      `SELECT id, email, google_sub FROM fl_user_accounts WHERE google_sub = ? OR email = ? LIMIT 1`
+      `SELECT id, email, google_sub, email_verified FROM fl_user_accounts WHERE google_sub = ? LIMIT 1`
     )
-    .get(googleSub, normalizedEmail) as
-    | { id: string; email: string; google_sub: string | null }
+    .get(googleSub) as
+    | { id: string; email: string; google_sub: string | null; email_verified: number }
     | undefined;
 
+  const existing =
+    bySub ||
+    (db
+      .prepare(
+        `SELECT id, email, google_sub, email_verified FROM fl_user_accounts WHERE email = ? LIMIT 1`
+      )
+      .get(normalizedEmail) as
+      | { id: string; email: string; google_sub: string | null; email_verified: number }
+      | undefined);
+
   if (existing) {
-    if (!existing.google_sub) {
-      db.prepare(`UPDATE fl_user_accounts SET google_sub = ? WHERE id = ?`).run(
+    if (!existing.google_sub && !existing.email_verified) {
+      throw new UnverifiedAccountConflictError();
+    }
+    if (!existing.google_sub || !existing.email_verified) {
+      db.prepare(`UPDATE fl_user_accounts SET google_sub = ?, email_verified = 1 WHERE id = ?`).run(
         googleSub,
         existing.id
       );
@@ -370,8 +518,8 @@ export async function upsertGoogleAccount(params: {
   const userId = crypto.randomUUID();
   const unguessableHash = `!oauth:${crypto.randomBytes(24).toString('hex')}`;
   db.prepare(
-    `INSERT INTO fl_user_accounts (id, email, password_hash, auth_provider, google_sub)
-     VALUES (?, ?, ?, 'google', ?)`
+    `INSERT INTO fl_user_accounts (id, email, password_hash, auth_provider, google_sub, email_verified)
+     VALUES (?, ?, ?, 'google', ?, 1)`
   ).run(userId, normalizedEmail, unguessableHash, googleSub);
   db.prepare(
     `INSERT INTO fl_user_profiles (id, display_name, avatar_url) VALUES (?, ?, ?)`
@@ -449,6 +597,15 @@ export async function findAccountByIdentifier(
   return findAccountByPhone(trimmed);
 }
 
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+  await ensureUserTables();
+  if (getStorageBackend() === 'postgres') {
+    await pgQuery(`DELETE FROM fl_user_sessions WHERE user_id = $1`, [userId], 'revoke-user-sessions');
+    return;
+  }
+  getSqliteWriteDb().prepare(`DELETE FROM fl_user_sessions WHERE user_id = ?`).run(userId);
+}
+
 export async function updateAccountPassword(userId: string, newPassword: string): Promise<void> {
   await ensureUserTables();
   const pwHash = hashPassword(newPassword);
@@ -458,11 +615,13 @@ export async function updateAccountPassword(userId: string, newPassword: string)
       [pwHash, userId],
       'update-password'
     );
+    await revokeAllUserSessions(userId);
     return;
   }
   getSqliteWriteDb()
     .prepare(`UPDATE fl_user_accounts SET password_hash = ? WHERE id = ?`)
     .run(pwHash, userId);
+  await revokeAllUserSessions(userId);
 }
 
 export async function createSession(userId: string): Promise<string> {
@@ -550,6 +709,32 @@ export async function deleteSession(rawToken: string | null | undefined): Promis
   getSqliteWriteDb().prepare(`DELETE FROM fl_user_sessions WHERE token_hash = ?`).run(tokenHash);
 }
 
+export async function findUserProfileByUsername(
+  username: string
+): Promise<{ id: string; username: string } | null> {
+  await ensureUserTables();
+  const normalized = username.trim().toLowerCase();
+  if (!normalized) return null;
+
+  if (getStorageBackend() === 'postgres') {
+    const res = await pgQuery<{ id: string; username: string }>(
+      `SELECT id, username
+       FROM fl_user_profiles
+       WHERE LOWER(username) = $1
+       LIMIT 1`,
+      [normalized],
+      'find-profile-username'
+    );
+    const row = res.rows[0];
+    return row ? { id: String(row.id), username: String(row.username) } : null;
+  }
+
+  const row = getSqliteWriteDb()
+    .prepare(`SELECT id, username FROM fl_user_profiles WHERE LOWER(username) = ? LIMIT 1`)
+    .get(normalized) as { id: string; username: string } | undefined;
+  return row ? { id: String(row.id), username: String(row.username) } : null;
+}
+
 export async function getUserProfile(userId: string): Promise<StoredUserProfile | null> {
   await ensureUserTables();
   if (getStorageBackend() === 'postgres') {
@@ -623,7 +808,12 @@ export async function upsertUserProfile(
 
   const phone =
     patch.phone !== undefined ? normalizePhoneNumber(patch.phone) : existing.phone;
-  const username = patch.username !== undefined ? patch.username : existing.username;
+  const username =
+    patch.username !== undefined
+      ? patch.username
+        ? patch.username.trim().toLowerCase()
+        : null
+      : existing.username;
   const displayName = patch.displayName !== undefined ? patch.displayName : existing.displayName;
   const bio = patch.bio !== undefined ? patch.bio : existing.bio;
   const preferredClimate =
@@ -867,3 +1057,176 @@ export async function deleteUserEntry(
     ).run(userId, fragranceId);
   }
 }
+
+export async function saveContactMessage(input: {
+  senderName: string;
+  senderEmail: string;
+  topic: string;
+  message: string;
+}): Promise<{ id: string; receivedAt: string }> {
+  await ensureUserTables();
+  const id = `msg-${crypto.randomUUID()}`;
+  const receivedAt = new Date().toISOString();
+
+  if (getStorageBackend() === 'postgres') {
+    await pgQuery(
+      `INSERT INTO fl_contact_messages (id, sender_name, sender_email, topic, message, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [id, input.senderName, input.senderEmail, input.topic, input.message, receivedAt],
+      'save-contact-message'
+    );
+    return { id, receivedAt };
+  }
+
+  getSqliteWriteDb()
+    .prepare(
+      `INSERT INTO fl_contact_messages (id, sender_name, sender_email, topic, message, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .run(id, input.senderName, input.senderEmail, input.topic, input.message, receivedAt);
+  return { id, receivedAt };
+}
+
+export interface EntityMediaCacheRecord {
+  entityType: 'perfumer' | 'house';
+  entityKey: string;
+  displayName: string;
+  imageUrl: string | null;
+  sourceLabel: string | null;
+  expiresAt: string;
+  expired: boolean;
+}
+
+export async function getCachedEntityMediaBatch(
+  entries: Array<{ type: 'perfumer' | 'house'; key: string }>
+): Promise<Map<string, EntityMediaCacheRecord>> {
+  const result = new Map<string, EntityMediaCacheRecord>();
+  if (entries.length === 0) return result;
+  await ensureUserTables();
+
+  const deduped = Array.from(
+    new Map(entries.map((e) => [`${e.type}::${e.key}`, e])).values()
+  ).slice(0, 80);
+  const nowMs = Date.now();
+
+  if (getStorageBackend() === 'postgres') {
+    const perfumerKeys = deduped.filter((e) => e.type === 'perfumer').map((e) => e.key);
+    const houseKeys = deduped.filter((e) => e.type === 'house').map((e) => e.key);
+    const runTypeQuery = async (type: 'perfumer' | 'house', keys: string[]) => {
+      if (keys.length === 0) return;
+      const res = await pgQuery<{
+        entity_type: 'perfumer' | 'house';
+        entity_key: string;
+        display_name: string;
+        image_url: string | null;
+        source_label: string | null;
+        expires_at: Date | string;
+      }>(
+        `SELECT entity_type, entity_key, display_name, image_url, source_label, expires_at
+         FROM fl_entity_media_cache
+         WHERE entity_type = $1 AND entity_key = ANY($2::text[])`,
+        [type, keys],
+        'get-entity-media-batch'
+      );
+      for (const row of res.rows) {
+        const expIso =
+          row.expires_at instanceof Date ? row.expires_at.toISOString() : String(row.expires_at);
+        const expMs = Date.parse(expIso);
+        result.set(`${row.entity_type}::${row.entity_key}`, {
+          entityType: row.entity_type,
+          entityKey: row.entity_key,
+          displayName: row.display_name,
+          imageUrl: row.image_url,
+          sourceLabel: row.source_label,
+          expiresAt: expIso,
+          expired: !Number.isFinite(expMs) || expMs <= nowMs,
+        });
+      }
+    };
+    await Promise.all([
+      runTypeQuery('perfumer', perfumerKeys),
+      runTypeQuery('house', houseKeys),
+    ]);
+    return result;
+  }
+
+  const db = getSqliteWriteDb();
+  const stmt = db.prepare(
+    `SELECT entity_type, entity_key, display_name, image_url, source_label, expires_at
+     FROM fl_entity_media_cache
+     WHERE entity_type = ? AND entity_key = ?
+     LIMIT 1`
+  );
+  for (const item of deduped) {
+    const row = stmt.get(item.type, item.key) as
+      | {
+          entity_type: 'perfumer' | 'house';
+          entity_key: string;
+          display_name: string;
+          image_url: string | null;
+          source_label: string | null;
+          expires_at: string;
+        }
+      | undefined;
+    if (row) {
+      const expMs = Date.parse(String(row.expires_at));
+      result.set(`${row.entity_type}::${row.entity_key}`, {
+        entityType: row.entity_type,
+        entityKey: row.entity_key,
+        displayName: String(row.display_name),
+        imageUrl: row.image_url ? String(row.image_url) : null,
+        sourceLabel: row.source_label ? String(row.source_label) : null,
+        expiresAt: String(row.expires_at),
+        expired: !Number.isFinite(expMs) || expMs <= nowMs,
+      });
+    }
+  }
+  return result;
+}
+
+export async function upsertEntityMediaCache(input: {
+  type: 'perfumer' | 'house';
+  key: string;
+  displayName: string;
+  imageUrl: string | null;
+  sourceLabel: string | null;
+  ttlMs: number;
+}): Promise<void> {
+  await ensureUserTables();
+  const expiresAt = new Date(Date.now() + Math.max(60_000, input.ttlMs)).toISOString();
+
+  if (getStorageBackend() === 'postgres') {
+    await pgQuery(
+      `INSERT INTO fl_entity_media_cache (
+         entity_type, entity_key, display_name, image_url, source_label, expires_at, updated_at
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, NOW())
+       ON CONFLICT (entity_type, entity_key) DO UPDATE SET
+         display_name = EXCLUDED.display_name,
+         image_url = EXCLUDED.image_url,
+         source_label = EXCLUDED.source_label,
+         expires_at = EXCLUDED.expires_at,
+         updated_at = NOW()`,
+      [input.type, input.key, input.displayName, input.imageUrl, input.sourceLabel, expiresAt],
+      'upsert-entity-media'
+    );
+    return;
+  }
+
+  getSqliteWriteDb()
+    .prepare(
+      `INSERT INTO fl_entity_media_cache (
+         entity_type, entity_key, display_name, image_url, source_label, expires_at, updated_at
+       )
+       VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+       ON CONFLICT (entity_type, entity_key) DO UPDATE SET
+         display_name = excluded.display_name,
+         image_url = excluded.image_url,
+         source_label = excluded.source_label,
+         expires_at = excluded.expires_at,
+         updated_at = datetime('now')`
+    )
+    .run(input.type, input.key, input.displayName, input.imageUrl, input.sourceLabel, expiresAt);
+}
+
+

@@ -1,6 +1,7 @@
-import { ArrowRight, Bookmark, Layers, RotateCcw, Scale } from 'lucide-react';
+import { ArrowRight, Bookmark, RotateCcw } from 'lucide-react';
 import type { Fragrance } from '../../types/fragrance';
 import { FragranceImageFrame } from '../FragranceImageFrame';
+import { CompareBottlesIcon, ShelfBottleIcon } from '../icons/FragranceIcons';
 import { STYLE_OPTIONS, WEATHER_OPTIONS, type FinderMatch } from './finderConfig';
 
 interface FinderResultsProps {
@@ -40,17 +41,17 @@ export function FinderResults({
 }: FinderResultsProps) {
   return (
     <div>
-      <div className="flex flex-col justify-between gap-4 border-b border-[var(--border-hairline)] pb-6 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-3 border-b-2 border-[#2E2E2E] pb-4 sm:flex-row sm:items-end sm:gap-4 sm:pb-6">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
+          <p className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.2em] text-[#CCFF00] sm:text-[11px]">
             Matched Shortlist
           </p>
-          <h1 className="mt-1.5 font-display text-3xl font-semibold text-[var(--text-primary)] sm:text-5xl">
+          <h1 className="mt-1 font-display text-3xl uppercase text-white sm:mt-1.5 sm:text-5xl">
             Bottles Matched to Your Brief
           </h1>
-          <p className="mt-2 text-sm text-[var(--text-secondary)]">
+          <p className="mt-1.5 text-xs font-normal text-[#E4E4E7] sm:mt-2 sm:text-sm">
             Selected for{' '}
-            <span className="font-medium capitalize text-[var(--text-primary)]">
+            <span className="font-medium capitalize text-white">
               {selectedStyles.join(' & ')}
             </span>{' '}
             · {WEATHER_OPTIONS.find((w) => w.id === weatherId)?.label}
@@ -58,13 +59,13 @@ export function FinderResults({
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={onReset}
-            className="lg-btn inline-flex min-h-[40px] items-center gap-1.5 px-4 py-2 text-xs font-medium"
+            className="lg-btn inline-flex min-h-[32px] items-center gap-1.5 px-2.5 py-1 text-[10px] sm:min-h-[40px] sm:px-4 sm:py-2 sm:text-xs"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <RotateCcw className="h-3 w-3 text-black sm:h-3.5 sm:w-3.5" aria-hidden="true" />
             <span>Refine Brief</span>
           </button>
           <button
@@ -74,10 +75,10 @@ export function FinderResults({
                 STYLE_OPTIONS.find((s) => s.id === selectedStyles[0])?.accord || ''
               )
             }
-            className="lg-btn-primary inline-flex min-h-[40px] items-center gap-1.5 px-5 py-2 text-xs font-semibold uppercase tracking-[0.1em]"
+            className="lg-btn-primary inline-flex min-h-[32px] items-center gap-1.5 px-3 py-1 text-[10px] sm:min-h-[40px] sm:px-5 sm:py-2 sm:text-xs"
           >
             <span>Open in Archive</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -85,24 +86,24 @@ export function FinderResults({
       {resultsError && (
         <div
           role="alert"
-          className="mt-6 rounded-[8px] border-4 border-black bg-[#CCFF00] p-4 text-sm font-bold text-black shadow-[4px_4px_0_0_#000]"
+          className="mt-4 rounded-[8px] border-2 border-black bg-[#CCFF00] p-3 text-xs font-bold text-black shadow-[4px_4px_0_0_#000] sm:mt-6 sm:border-4 sm:p-4 sm:text-sm"
         >
           {resultsError}
         </div>
       )}
 
       {loadingResults ? (
-        <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-10 sm:gap-x-8 sm:gap-y-12 lg:grid-cols-4">
           {[1, 2, 3, 4].map((n) => (
             <div key={n}>
               <div className="aspect-[4/5] w-full animate-pulse rounded-[8px] border-2 border-black bg-[var(--bg-surface)]" />
               <div className="mt-3 h-3 w-20 animate-pulse rounded bg-[var(--bg-surface)]" />
-              <div className="mt-2 h-5 w-40 animate-pulse rounded bg-[var(--bg-surface)]" />
+              <div className="mt-2 h-5 w-32 animate-pulse rounded bg-[var(--bg-surface)] sm:w-40" />
             </div>
           ))}
         </div>
       ) : matches && matches.length === 0 ? (
-        <div className="lg-panel mt-10 rounded-[8px] py-14 px-6 text-center">
+        <div className="lg-panel mt-6 rounded-[8px] py-12 px-5 text-center sm:mt-10 sm:py-14 sm:px-6">
           <p className="font-display text-2xl font-semibold text-[var(--text-primary)]">
             No catalog bottles matched every exclusion
           </p>
@@ -118,83 +119,93 @@ export function FinderResults({
           </button>
         </div>
       ) : (
-        <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-          {(matches || []).map(({ fragrance, reason, matchedTraits }) => (
-            <article key={fragrance.id} className="group flex flex-col">
-              <button
-                type="button"
-                onClick={() => onSelectFragrance(fragrance)}
-                className="text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-primary)]"
-              >
-                <FragranceImageFrame
-                  name={fragrance.name}
-                  brandName={fragrance.brandName}
-                  image={fragrance.image}
-                  size="card"
-                />
-                <div className="mt-3.5 flex items-baseline justify-between gap-2">
-                  <p className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--text-secondary)]">
-                    {fragrance.brandName}
-                  </p>
-                  {fragrance.releaseYear && (
-                    <span className="shrink-0 font-mono-tabular text-[11px] text-[var(--text-muted)]">
-                      {fragrance.releaseYear}
-                    </span>
-                  )}
-                </div>
-                <h2 className="mt-1 line-clamp-2 font-display text-[1.25rem] font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)]">
-                  {fragrance.name}
-                </h2>
-              </button>
+        <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-10 sm:gap-5 lg:grid-cols-4">
+          {(matches || []).map(({ fragrance, reason, matchedTraits }, idx) => (
+            <article
+              key={fragrance.id}
+              className="group flex h-full min-w-0 flex-col justify-between rounded-[6px] border-2 border-black bg-white p-2 text-black shadow-[4px_4px_0_0_#000] sm:rounded-[8px] sm:border-4 sm:p-2.5 sm:shadow-[6px_6px_0_0_#000]"
+            >
+              <div>
+                <button
+                  type="button"
+                  onClick={() => onSelectFragrance(fragrance)}
+                  className="w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
+                >
+                  <FragranceImageFrame
+                    name={fragrance.name}
+                    brandName={fragrance.brandName}
+                    image={fragrance.image}
+                    size="card"
+                    priority={idx < 4}
+                  />
+                  <div className="mt-2 flex items-baseline justify-between gap-1.5 sm:mt-2.5 sm:gap-2">
+                    <p className="truncate font-mono-tabular text-[10px] font-medium uppercase tracking-[0.06em] text-[#475569] sm:text-[11px]">
+                      {fragrance.brandName}
+                    </p>
+                    {fragrance.releaseYear && (
+                      <span className="shrink-0 font-mono-tabular text-[10px] font-normal text-[#475569] sm:text-[11px]">
+                        {fragrance.releaseYear}
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-1 line-clamp-2 font-display text-base uppercase leading-snug text-black group-hover:underline sm:text-lg">
+                    {fragrance.name}
+                  </h2>
+                </button>
 
-              <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">{reason}</p>
-
-              {(matchedTraits.length > 0 || fragrance.mainAccords.length > 0) && (
-                <p className="mt-2 truncate font-mono-tabular text-[11px] capitalize text-[var(--accent-primary)]">
-                  {(matchedTraits.length > 0
-                    ? matchedTraits
-                    : fragrance.mainAccords.slice(0, 3)
-                  ).join(' · ')}
+                <p className="mt-1 line-clamp-2 text-[11px] font-normal leading-snug text-[#334155] sm:mt-1.5 sm:text-xs sm:leading-relaxed">
+                  {reason}
                 </p>
-              )}
 
-              <div className="mt-auto flex items-center gap-2 border-t border-[var(--border-hairline)] pt-3 text-[11px]">
+                {(matchedTraits.length > 0 || fragrance.mainAccords.length > 0) && (
+                  <p className="mt-1.5 truncate font-mono-tabular text-[10px] font-medium capitalize text-[#475569] sm:mt-2 sm:text-[11px]">
+                    {(matchedTraits.length > 0
+                      ? matchedTraits
+                      : fragrance.mainAccords.slice(0, 3)
+                    ).join(' · ')}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-2.5 grid grid-cols-3 gap-1 border-t-2 border-black pt-1.5 sm:pt-2">
                 <button
                   type="button"
                   onClick={() => onToggleShelf(fragrance)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium ${
+                  aria-label={isOnShelf(fragrance.id) ? `${fragrance.name} on Shelf` : `Add ${fragrance.name} to Shelf`}
+                  className={`inline-flex min-h-[30px] items-center justify-center gap-1 rounded-[4px] border-2 border-black px-1 font-mono-tabular text-[9px] font-semibold uppercase sm:min-h-[34px] sm:px-2 ${
                     isOnShelf(fragrance.id)
-                      ? 'lg-btn-primary'
-                      : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[#CCFF00] text-black'
+                      : 'bg-white text-black hover:bg-[#CCFF00]'
                   }`}
                 >
-                  <Layers className="h-3 w-3" aria-hidden="true" />
-                  <span>{isOnShelf(fragrance.id) ? 'On Shelf' : 'Shelf'}</span>
+                  <ShelfBottleIcon className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                  <span className="hidden min-[440px]:inline">{isOnShelf(fragrance.id) ? 'Owned' : 'Shelf'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onToggleWishlist(fragrance)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium ${
+                  aria-label={isWishlisted(fragrance.id) ? `${fragrance.name} in Next Buy` : `Add ${fragrance.name} to Next Buy`}
+                  className={`inline-flex min-h-[30px] items-center justify-center gap-1 rounded-[4px] border-2 border-black px-1 font-mono-tabular text-[9px] font-semibold uppercase sm:min-h-[34px] sm:px-2 ${
                     isWishlisted(fragrance.id)
-                      ? 'lg-btn-primary'
-                      : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[#CCFF00] text-black'
+                      : 'bg-white text-black hover:bg-[#CCFF00]'
                   }`}
                 >
-                  <Bookmark className="h-3 w-3" aria-hidden="true" />
-                  <span>{isWishlisted(fragrance.id) ? 'Saved' : 'Save'}</span>
+                  <Bookmark className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="hidden min-[440px]:inline">{isWishlisted(fragrance.id) ? 'Queued' : 'Buy'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onToggleCompare(fragrance)}
                   aria-label={`Compare ${fragrance.name}`}
-                  className={`ml-auto inline-flex items-center gap-1 px-2.5 py-1 font-medium ${
+                  className={`inline-flex min-h-[30px] items-center justify-center gap-1 rounded-[4px] border-2 border-black px-1 font-mono-tabular text-[9px] font-semibold uppercase sm:min-h-[34px] sm:px-2 ${
                     isCompared(fragrance.id)
-                      ? 'lg-btn-primary'
-                      : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-black text-[#CCFF00]'
+                      : 'bg-white text-black hover:bg-[#CCFF00]'
                   }`}
                 >
-                  <Scale className="h-3 w-3" aria-hidden="true" />
-                  <span>{isCompared(fragrance.id) ? 'Compared' : 'Compare'}</span>
+                  <CompareBottlesIcon className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                  <span className="hidden min-[440px]:inline">{isCompared(fragrance.id) ? 'Paired' : 'Compare'}</span>
                 </button>
               </div>
             </article>

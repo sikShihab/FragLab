@@ -1,4 +1,5 @@
-import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { NotePyramidIcon } from '../icons/FragranceIcons';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AVOIDABLE_NOTES,
@@ -216,7 +217,7 @@ export function FinderStepper({
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
                   Prioritize Raw Ingredients (Optional)
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-3 flex flex-wrap gap-1.5 sm:gap-2">
                   {PREFERRED_NOTE_PICKS.map((note) => {
                     const wanted = preferredNotes.includes(note);
                     return (
@@ -225,8 +226,8 @@ export function FinderStepper({
                         type="button"
                         onClick={() => onTogglePreferredNote(note)}
                         aria-pressed={wanted}
-                        className={`lg-pill min-h-[38px] px-4 py-1.5 text-xs font-medium ${
-                          wanted ? 'lg-btn-primary border-[var(--accent-primary)]' : 'lg-pill-idle'
+                        className={`lg-pill min-h-[30px] px-2.5 py-1 text-[10px] font-medium sm:min-h-[38px] sm:px-4 sm:py-1.5 sm:text-xs ${
+                          wanted ? 'lg-pill-active' : 'lg-pill-idle'
                         }`}
                       >
                         {wanted ? `+ ${note}` : note}
@@ -295,7 +296,7 @@ export function FinderStepper({
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
                   Notes to Exclude (Optional)
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-3 flex flex-wrap gap-1.5 sm:gap-2">
                   {AVOIDABLE_NOTES.map((note) => {
                     const excluded = avoidNotes.includes(note);
                     return (
@@ -304,9 +305,9 @@ export function FinderStepper({
                         type="button"
                         onClick={() => onToggleAvoidNote(note)}
                         aria-pressed={excluded}
-                        className={`lg-pill min-h-[38px] px-4 py-1.5 text-xs font-medium ${
+                        className={`lg-pill min-h-[30px] px-2.5 py-1 text-[10px] font-medium sm:min-h-[38px] sm:px-4 sm:py-1.5 sm:text-xs ${
                           excluded
-                            ? 'lg-pill-active border-[var(--text-primary)] text-[var(--text-primary)]'
+                            ? 'border-2 border-black bg-[#CCFF00] text-black'
                             : 'lg-pill-idle'
                         }`}
                       >
@@ -322,20 +323,20 @@ export function FinderStepper({
       </AnimatePresence>
 
       {/* Step Controls */}
-      <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-hairline)] pt-6">
+      <div className="mt-6 flex flex-col gap-3 border-t-2 border-[#2E2E2E] pt-4 sm:mt-10 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:pt-6">
         <div className="flex items-center gap-3">
-          <span className="font-mono-tabular text-xs font-semibold text-[var(--accent-primary)]">
+          <span className="font-mono-tabular text-xs font-semibold text-[#CCFF00]">
             {String(step).padStart(2, '0')} / {String(totalSteps).padStart(2, '0')}
           </span>
-          <span className="text-xs text-[var(--text-secondary)]">{STEP_LABELS[step - 1]}</span>
+          <span className="text-xs font-normal text-[#E4E4E7]">{STEP_LABELS[step - 1]}</span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex w-full items-center gap-2.5 sm:w-auto sm:gap-3">
           {step > 1 && (
             <button
               type="button"
               onClick={() => onSetStep(Math.max(1, step - 1))}
-              className="lg-btn inline-flex min-h-[42px] items-center gap-1.5 px-5 py-2 text-xs font-medium"
+              className="lg-btn inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 px-4 py-1.5 text-[11px] sm:min-h-[44px] sm:flex-initial sm:px-5 sm:py-2 sm:text-xs"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Back</span>
@@ -346,7 +347,7 @@ export function FinderStepper({
             <button
               type="button"
               onClick={() => onSetStep(step + 1)}
-              className="lg-btn-primary inline-flex min-h-[42px] items-center gap-2 px-6 py-2 text-xs font-semibold uppercase tracking-[0.14em]"
+              className="lg-btn-primary inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 px-4 py-1.5 text-[11px] sm:min-h-[44px] sm:flex-initial sm:gap-2 sm:px-6 sm:py-2 sm:text-xs"
             >
               <span>Continue</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -355,9 +356,9 @@ export function FinderStepper({
             <button
               type="button"
               onClick={onSubmit}
-              className="lg-btn-primary inline-flex min-h-[42px] items-center gap-2 px-6 py-2 text-xs font-semibold uppercase tracking-[0.14em]"
+              className="lg-btn-primary inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 px-4 py-1.5 text-[11px] sm:min-h-[44px] sm:flex-initial sm:gap-2 sm:px-6 sm:py-2 sm:text-xs"
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <NotePyramidIcon className="h-3.5 w-3.5 shrink-0" />
               <span>Pull Shortlist</span>
             </button>
           )}

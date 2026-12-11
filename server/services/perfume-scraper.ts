@@ -1,4 +1,5 @@
 import { queryCatalogPage } from '../db.js';
+import { fetchWithSafeRedirects } from '../security.js';
 import type { LiveGroundingSource, LivePerfumeEntry, LivePerfumeNewsItem } from './live-perfume-search.js';
 
 export interface PublicScrapeResult {
@@ -128,9 +129,14 @@ const KNOWN_DUPE_LINEAGE: Array<{ match: RegExp; og: string }> = [
   { match: /\bkhair\s+confection\b/i, og: 'Kayali Vanilla Candy Rock Sugar' },
 ];
 
+function expandHostVariants(hostname: string): string[] {
+  const clean = hostname.toLowerCase();
+  return clean.startsWith('www.') ? [clean, clean.slice(4)] : [clean, `www.${clean}`];
+}
+
 const ALLOWED_SCRAPE_HOSTS = new Set<string>([
-  ...HOUSE_CATALOG_SOURCES.map((s) => new URL(s.url).hostname),
-  ...NEWS_RSS_SOURCES.map((s) => new URL(s.url).hostname),
+  ...HOUSE_CATALOG_SOURCES.flatMap((s) => expandHostVariants(new URL(s.url).hostname)),
+  ...NEWS_RSS_SOURCES.flatMap((s) => expandHostVariants(new URL(s.url).hostname)),
   'www.scento.com',
   'scento.com',
 ]);
@@ -297,12 +303,13 @@ async function fetchAllowlistedJson<T>(rawUrl: string): Promise<T | null> {
   const url = assertAllowedHost(rawUrl);
   if (!url) return null;
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithSafeRedirects(url, {
+      allowedHosts: ALLOWED_SCRAPE_HOSTS,
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; FragranceLabScraper/1.0)',
         Accept: 'application/json',
       },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      timeoutMs: FETCH_TIMEOUT_MS,
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
@@ -315,12 +322,13 @@ async function fetchAllowlistedText(rawUrl: string): Promise<string | null> {
   const url = assertAllowedHost(rawUrl);
   if (!url) return null;
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithSafeRedirects(url, {
+      allowedHosts: ALLOWED_SCRAPE_HOSTS,
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; FragranceLabScraper/1.0)',
         Accept: 'application/rss+xml, application/xml, text/xml, text/html',
       },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      timeoutMs: FETCH_TIMEOUT_MS,
     });
     if (!res.ok) return null;
     return await res.text();

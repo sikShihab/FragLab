@@ -32,28 +32,28 @@ export function DetailFingerprintTab({
       />
 
       {wardrobeContext && (
-        <div className="border-b border-[var(--border-hairline)] pb-5">
+        <div className="border-b border-black/15 pb-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]">
+            <h3 className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.12em] text-black">
               <ShieldCheck
-                className="h-4 w-4 text-[var(--accent-primary)]"
+                className="h-4 w-4 text-black"
                 aria-hidden="true"
               />
               <span>Skin &amp; Shelf Fit</span>
             </h3>
-            <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
+            <span className="font-mono-tabular text-[11px] font-normal text-[#475569]">
               {wardrobeContext.confidenceLabel}
             </span>
           </div>
 
-          <div className="mt-3 space-y-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <div className="mt-3 space-y-2 text-xs font-normal leading-relaxed text-[#334155]">
             {wardrobeContext.hasCabinet ? (
               <>
                 <p>
                   {wardrobeContext.sharedWithShelf.length > 0 ? (
                     <>
                       Shares{' '}
-                      <span className="font-medium text-[var(--text-primary)]">
+                      <span className="font-medium text-black">
                         {wardrobeContext.sharedWithShelf.join(', ')}
                       </span>{' '}
                       with bottles already on your shelf
@@ -68,9 +68,9 @@ export function DetailFingerprintTab({
                   )}
                 </p>
                 {wardrobeContext.sharedAccords.length > 0 && (
-                  <p className="text-[var(--text-muted)]">
+                  <p className="text-[#475569]">
                     Familiar accord footing:{' '}
-                    <span className="capitalize text-[var(--accent-primary)]">
+                    <span className="font-medium capitalize text-black">
                       {wardrobeContext.sharedAccords.join(' · ')}
                     </span>
                   </p>

@@ -3,6 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 import dotenv from 'dotenv';
 import pg from 'pg';
+import { resolvePgSslConfig } from './lib/pg-ssl.mjs';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -24,7 +25,7 @@ export async function runMigrations() {
 
   const pool = new Pool({
     connectionString: databaseUrl,
-    ssl: databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1') ? false : { rejectUnauthorized: false },
+    ssl: resolvePgSslConfig(databaseUrl),
   });
 
   try {

@@ -68,7 +68,7 @@ export function LoginView({
   return (
     <section
       aria-label="Sign In"
-      className="flex min-h-screen w-full flex-col justify-between bg-[#121212] px-4 py-8 text-white sm:px-8 sm:py-10"
+      className="flex min-h-[100dvh] w-full flex-col justify-between bg-[#121212] px-4 py-6 text-white sm:px-8 sm:py-10"
     >
       <div className="mx-auto flex w-full max-w-[1180px] items-center justify-between gap-4">
         {onContinueAsGuest ? (
@@ -86,6 +86,8 @@ export function LoginView({
         <img
           src="/assets/aistudio/fragrancelab-horizontal-white_e4f32a71.png"
           alt="FragranceLab"
+          width={467}
+          height={128}
           className="h-7 w-auto object-contain sm:h-8"
         />
       </div>
@@ -96,7 +98,7 @@ export function LoginView({
             Personal Shelf &amp; Notes
           </span>
 
-          <h1 className="mt-6 font-display text-6xl uppercase leading-[0.86] text-white [text-shadow:6px_6px_0_#000] sm:text-7xl lg:text-[5.5rem]">
+          <h1 className="mt-5 font-display text-4xl uppercase leading-[0.88] text-white [text-shadow:4px_4px_0_#000] sm:mt-6 sm:text-7xl sm:[text-shadow:6px_6px_0_#000] lg:text-[5.5rem]">
             Sign In To FragranceLab
           </h1>
 

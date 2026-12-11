@@ -5,8 +5,10 @@ import { FL_EASE } from '../../lib/environments';
 import type { CatalogFacets, CatalogQueryFilters } from '../../types/fragrance';
 import { FilterCombobox } from './FilterCombobox';
 import {
+  CONCENTRATION_PRESETS,
   GENDER_OPTIONS,
   QUICK_NOTES,
+  SEASON_PRESETS,
   VOTE_OPTIONS,
 } from './filterConstants';
 
@@ -15,6 +17,9 @@ interface FilterDrawerProps {
   filters: CatalogQueryFilters;
   facets: CatalogFacets;
   activeNotes: string[];
+  currentConcentration?: string;
+  currentSeason?: string;
+  onSelectSeason?: (seasonKey: string) => void;
   onClose: () => void;
   onChange: (patch: Partial<CatalogQueryFilters>) => void;
   onAddNote: (note: string) => void;
@@ -26,6 +31,9 @@ export function FilterDrawer({
   filters,
   facets,
   activeNotes,
+  currentConcentration = '',
+  currentSeason = '',
+  onSelectSeason,
   onClose,
   onChange,
   onAddNote,
@@ -33,6 +41,17 @@ export function FilterDrawer({
 }: FilterDrawerProps) {
   const [noteInput, setNoteInput] = useState('');
   const [noteMenuOpen, setNoteMenuOpen] = useState(false);
+
+  const minYearNum = filters.yearMin ? Number.parseInt(filters.yearMin, 10) : null;
+  const maxYearNum = filters.yearMax ? Number.parseInt(filters.yearMax, 10) : null;
+  const yearRangeError =
+    minYearNum !== null &&
+    maxYearNum !== null &&
+    Number.isFinite(minYearNum) &&
+    Number.isFinite(maxYearNum) &&
+    minYearNum > maxYearNum
+      ? 'Start year cannot exceed end year.'
+      : null;
 
   useEffect(() => {
     if (!open) return;
@@ -79,7 +98,7 @@ export function FilterDrawer({
             className="lg-panel flex h-full w-full max-w-md flex-col rounded-l-[8px] rounded-r-none border-y-0 border-r-0 text-black"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-4 border-black bg-[#CCFF00] px-6 py-4">
+            <div className="flex items-center justify-between border-b-4 border-black bg-[#CCFF00] px-4 py-3.5 sm:px-6 sm:py-4">
               <div>
                 <p className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.18em] text-black">
                   Archive Filters
@@ -92,13 +111,13 @@ export function FilterDrawer({
                 type="button"
                 onClick={onClose}
                 aria-label="Close filters drawer"
-                className="lg-btn inline-flex h-9 w-9 items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="lg-btn inline-flex h-10 w-10 items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+            <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6 sm:py-6">
               <div>
                 <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
                   Edition Window
@@ -321,43 +340,106 @@ export function FilterDrawer({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:hidden">
                 <div>
                   <label
-                    htmlFor="filter-year-min"
+                    htmlFor="drawer-concentration"
                     className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]"
                   >
-                    From Year
+                    Strength
                   </label>
-                  <input
-                    id="filter-year-min"
-                    type="number"
-                    min={1700}
-                    max={2030}
-                    placeholder={facets.yearRange.min ? String(facets.yearRange.min) : '1920'}
-                    value={filters.yearMin}
-                    onChange={(e) => onChange({ yearMin: e.target.value, page: 1 })}
-                    className="lg-input mt-2 h-10 w-full px-3 font-mono-tabular text-xs"
-                  />
+                  <select
+                    id="drawer-concentration"
+                    value={currentConcentration}
+                    onChange={(e) => onChange({ q: e.target.value, page: 1 })}
+                    className="lg-input mt-2 h-10 w-full px-2.5 text-xs"
+                  >
+                    {CONCENTRATION_PRESETS.map((opt) => (
+                      <option key={opt.value || 'any'} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+
                 <div>
                   <label
-                    htmlFor="filter-year-max"
+                    htmlFor="drawer-season"
                     className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]"
                   >
-                    To Year
+                    Season
                   </label>
-                  <input
-                    id="filter-year-max"
-                    type="number"
-                    min={1700}
-                    max={2030}
-                    placeholder={facets.yearRange.max ? String(facets.yearRange.max) : '2026'}
-                    value={filters.yearMax}
-                    onChange={(e) => onChange({ yearMax: e.target.value, page: 1 })}
-                    className="lg-input mt-2 h-10 w-full px-3 font-mono-tabular text-xs"
-                  />
+                  <select
+                    id="drawer-season"
+                    value={currentSeason}
+                    onChange={(e) => onSelectSeason?.(e.target.value)}
+                    className="lg-input mt-2 h-10 w-full px-2.5 text-xs"
+                  >
+                    {SEASON_PRESETS.map((opt) => (
+                      <option key={opt.value || 'all'} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+              </div>
+
+              <div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="filter-year-min"
+                      className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]"
+                    >
+                      From Year
+                    </label>
+                    <input
+                      id="filter-year-min"
+                      type="number"
+                      min={1700}
+                      max={2030}
+                      aria-invalid={Boolean(yearRangeError)}
+                      aria-describedby={yearRangeError ? 'filter-year-error' : undefined}
+                      placeholder={facets.yearRange.min ? String(facets.yearRange.min) : '1920'}
+                      value={filters.yearMin}
+                      onChange={(e) => onChange({ yearMin: e.target.value, page: 1 })}
+                      className={`lg-input mt-2 h-10 w-full px-3 font-mono-tabular text-xs ${
+                        yearRangeError ? 'border-red-600' : ''
+                      }`}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="filter-year-max"
+                      className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]"
+                    >
+                      To Year
+                    </label>
+                    <input
+                      id="filter-year-max"
+                      type="number"
+                      min={1700}
+                      max={2030}
+                      aria-invalid={Boolean(yearRangeError)}
+                      aria-describedby={yearRangeError ? 'filter-year-error' : undefined}
+                      placeholder={facets.yearRange.max ? String(facets.yearRange.max) : '2026'}
+                      value={filters.yearMax}
+                      onChange={(e) => onChange({ yearMax: e.target.value, page: 1 })}
+                      className={`lg-input mt-2 h-10 w-full px-3 font-mono-tabular text-xs ${
+                        yearRangeError ? 'border-red-600' : ''
+                      }`}
+                    />
+                  </div>
+                </div>
+                {yearRangeError && (
+                  <p
+                    id="filter-year-error"
+                    role="alert"
+                    className="mt-1.5 font-mono-tabular text-[11px] font-bold text-red-600"
+                  >
+                    {yearRangeError}
+                  </p>
+                )}
               </div>
 
               <label className="flex cursor-pointer items-center gap-2.5 text-xs text-[var(--text-secondary)]">
@@ -371,18 +453,18 @@ export function FilterDrawer({
               </label>
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/75 px-6 py-4">
+            <div className="flex items-center justify-between gap-3 border-t-4 border-black bg-white px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
               <button
                 type="button"
                 onClick={onReset}
-                className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="min-h-[44px] px-2 text-xs font-bold uppercase text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
-                Reset all filters
+                Reset all
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="lg-btn-primary px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.12em]"
+                className="lg-btn-primary min-h-[44px] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.12em]"
               >
                 Apply Filters
               </button>

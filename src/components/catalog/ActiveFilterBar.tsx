@@ -29,7 +29,7 @@ export function ActiveFilterBar({
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 capitalize text-[var(--text-primary)]"
         >
           <span>{filters.category === 'og' ? 'OGs' : filters.category}</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 
@@ -40,7 +40,7 @@ export function ActiveFilterBar({
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 text-[var(--text-primary)]"
         >
           <span>“{filters.q}”</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 
@@ -51,7 +51,7 @@ export function ActiveFilterBar({
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 capitalize text-[var(--text-primary)]"
         >
           <span>{filters.gender}</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 
@@ -62,7 +62,7 @@ export function ActiveFilterBar({
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 text-[var(--text-primary)]"
         >
           <span>House: {filters.brand}</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 
@@ -73,7 +73,7 @@ export function ActiveFilterBar({
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 text-[var(--text-primary)]"
         >
           <span>Nose: {filters.perfumer}</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 
@@ -84,7 +84,7 @@ export function ActiveFilterBar({
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 text-[var(--text-primary)]"
         >
           <span>{filters.country}</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 
@@ -95,19 +95,70 @@ export function ActiveFilterBar({
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 capitalize text-[var(--text-primary)]"
         >
           <span>Family: {filters.accord}</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 
       {activeNotes.map((noteName) => (
         <button
-          key={noteName}
+          key={`all-${noteName}`}
           type="button"
           onClick={() => onRemoveNote(noteName)}
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 text-[var(--text-primary)]"
         >
           <span>Note: {noteName}</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
+        </button>
+      ))}
+
+      {(filters.topNotes || []).map((noteName) => (
+        <button
+          key={`top-${noteName}`}
+          type="button"
+          onClick={() =>
+            onChange({
+              topNotes: (filters.topNotes || []).filter((n) => n !== noteName),
+              page: 1,
+            })
+          }
+          className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 text-[var(--text-primary)]"
+        >
+          <span>Top: {noteName}</span>
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
+        </button>
+      ))}
+
+      {(filters.middleNotes || []).map((noteName) => (
+        <button
+          key={`heart-${noteName}`}
+          type="button"
+          onClick={() =>
+            onChange({
+              middleNotes: (filters.middleNotes || []).filter((n) => n !== noteName),
+              page: 1,
+            })
+          }
+          className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 text-[var(--text-primary)]"
+        >
+          <span>Heart: {noteName}</span>
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
+        </button>
+      ))}
+
+      {(filters.baseNotes || []).map((noteName) => (
+        <button
+          key={`base-${noteName}`}
+          type="button"
+          onClick={() =>
+            onChange({
+              baseNotes: (filters.baseNotes || []).filter((n) => n !== noteName),
+              page: 1,
+            })
+          }
+          className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 text-[var(--text-primary)]"
+        >
+          <span>Base: {noteName}</span>
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       ))}
 
@@ -118,7 +169,7 @@ export function ActiveFilterBar({
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 font-mono-tabular text-[var(--text-primary)]"
         >
           <span>{Number(filters.minVotes).toLocaleString()}+ votes</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 
@@ -129,7 +180,7 @@ export function ActiveFilterBar({
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 font-mono-tabular text-[var(--text-primary)]"
         >
           <span>{filters.minRating}+ rating</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 
@@ -142,7 +193,7 @@ export function ActiveFilterBar({
           <span>
             {filters.yearMin || '…'}–{filters.yearMax || '…'}
           </span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 
@@ -153,7 +204,7 @@ export function ActiveFilterBar({
           className="lg-pill lg-pill-idle inline-flex items-center gap-1.5 px-3 py-1 text-[var(--text-primary)]"
         >
           <span>With imagery</span>
-          <X className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+          <X className="h-3 w-3 text-black" aria-hidden="true" />
         </button>
       )}
 

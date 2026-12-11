@@ -19,6 +19,27 @@ import type {
   ScentoSearchResponse,
 } from '../types/fragrance';
 
+export const ARCHIVE_PAGE_SIZE_OPTIONS = [12, 24, 36, 48, 60, 96] as const;
+const ARCHIVE_PAGE_SIZE_STORAGE_KEY = 'fragrancelab_archive_page_size';
+
+function readSavedPageSize(): number {
+  if (typeof window === 'undefined') return 24;
+  try {
+    const raw = window.localStorage.getItem(ARCHIVE_PAGE_SIZE_STORAGE_KEY);
+    if (!raw) return 24;
+    const parsed = Number.parseInt(raw, 10);
+    if (
+      Number.isFinite(parsed) &&
+      (ARCHIVE_PAGE_SIZE_OPTIONS as readonly number[]).includes(parsed)
+    ) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 24;
+}
+
 export const DEFAULT_CATALOG_FILTERS: CatalogQueryFilters = {
   q: '',
   brand: '',
@@ -29,6 +50,9 @@ export const DEFAULT_CATALOG_FILTERS: CatalogQueryFilters = {
   accord: '',
   note: '',
   notes: [],
+  topNotes: [],
+  middleNotes: [],
+  baseNotes: [],
   yearMin: '',
   yearMax: '',
   minRating: '',
@@ -70,6 +94,9 @@ export function buildCatalogRequestKey(
     accord: filters.accord,
     note: filters.note,
     notes: filters.notes,
+    topNotes: filters.topNotes,
+    middleNotes: filters.middleNotes,
+    baseNotes: filters.baseNotes,
     yearMin: filters.yearMin,
     yearMax: filters.yearMax,
     minRating: filters.minRating,
@@ -156,7 +183,7 @@ function catalogReducer(
     case 'RESET_FILTERS':
       return {
         ...state,
-        filters: DEFAULT_CATALOG_FILTERS,
+        filters: { ...DEFAULT_CATALOG_FILTERS, pageSize: state.filters.pageSize },
         debouncedQuery: '',
       };
     case 'SET_DEBOUNCED_QUERY':
@@ -217,7 +244,21 @@ function catalogReducer(
 }
 
 export function useCatalogController(activeView: AppView) {
-  const [state, dispatch] = useReducer(catalogReducer, INITIAL_STATE);
+  const [state, dispatch] = useReducer(catalogReducer, INITIAL_STATE, (base) => ({
+    ...base,
+    filters: {
+      ...base.filters,
+      pageSize: readSavedPageSize(),
+    },
+  }));
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ARCHIVE_PAGE_SIZE_STORAGE_KEY, String(state.filters.pageSize));
+    } catch {
+      // ignore storage errors
+    }
+  }, [state.filters.pageSize]);
 
   const statusAbortRef = useRef<AbortController | null>(null);
   const catalogAbortRef = useRef<AbortController | null>(null);
@@ -455,18 +496,22 @@ export function useCatalogController(activeView: AppView) {
     dispatch({ type: 'RESET_FILTERS' });
   }, []);
 
-  const applyPresetCategory = useCallback((category: CatalogCategory) => {
-    dispatch({
-      type: 'COMMIT_FILTERS',
-      filters: {
-        ...DEFAULT_CATALOG_FILTERS,
-        category,
-        sort: category === 'trending' ? 'trending' : 'rating_count_desc',
-        page: 1,
-      },
-      immediateQuery: '',
-    });
-  }, []);
+  const applyPresetCategory = useCallback(
+    (category: CatalogCategory) => {
+      dispatch({
+        type: 'COMMIT_FILTERS',
+        filters: {
+          ...DEFAULT_CATALOG_FILTERS,
+          category,
+          sort: category === 'trending' ? 'trending' : 'rating_count_desc',
+          page: 1,
+          pageSize: state.filters.pageSize,
+        },
+        immediateQuery: '',
+      });
+    },
+    [state.filters.pageSize]
+  );
 
   const retryCatalog = useCallback(() => {
     lastCatalogKeyRef.current = null;

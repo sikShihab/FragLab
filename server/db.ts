@@ -5,6 +5,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type pg from 'pg';
 import { createConfiguredPool, withPgRetry } from './pg-retry.js';
 import {
+  classifyBrandTier,
   enrichFragranceClassification,
   getKnownDesignerHouseNames,
   getKnownDupeHouseNames,
@@ -18,9 +19,14 @@ import type {
   CatalogPageResponse,
   CatalogSearchParams,
   CatalogStatus,
+  DirectoryFragrancePreview,
   DiscoverSectionsResponse,
   FragranceImageRef,
   FragranceSummary,
+  HouseDirectoryItem,
+  HouseDirectoryResponse,
+  PerfumerDirectoryItem,
+  PerfumerDirectoryResponse,
   ScentoPortrait,
 } from './types.js';
 
@@ -30,6 +36,8 @@ let sqliteDb: DatabaseSync | null = null;
 let localCatalogIndexing = false;
 let facetsCache: { data: CatalogFacets; expiresAt: number } | null = null;
 let sectionsCache: { data: DiscoverSectionsResponse; expiresAt: number } | null = null;
+let perfumersDirCache: { data: PerfumerDirectoryItem[]; expiresAt: number } | null = null;
+let housesDirCache: { data: HouseDirectoryItem[]; expiresAt: number } | null = null;
 
 export function setLocalCatalogIndexing(active: boolean): void {
   localCatalogIndexing = active;
@@ -41,6 +49,8 @@ export function setLocalCatalogIndexing(active: boolean): void {
 export function invalidateCatalogCaches(): void {
   facetsCache = null;
   sectionsCache = null;
+  perfumersDirCache = null;
+  housesDirCache = null;
   if (sqliteDb) {
     try {
       sqliteDb.close();
@@ -272,6 +282,18 @@ function mapSqliteRowToFragrance(row: Record<string, unknown>): FragranceSummary
     image,
     scento: safeParseScentoPortrait(row.scento_json),
   };
+}
+
+export function escapeLikePattern(raw: string): string {
+  return String(raw || '').replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+export function sanitizePostgrestSearchTerm(raw: string): string {
+  return String(raw || '')
+    .replace(/[(),*%;\\'"`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
 }
 
 function buildFtsQuery(raw: string): string {
@@ -585,8 +607,8 @@ export async function getCatalogStatus(): Promise<CatalogStatus> {
 
 export async function queryCatalogPage(params: CatalogSearchParams): Promise<CatalogPageResponse> {
   const status = await getCatalogStatus();
-  const page = Math.max(1, params.page || 1);
-  const pageSize = Math.min(60, Math.max(1, params.pageSize || 24));
+  const page = Math.min(5000, Math.max(1, params.page || 1));
+  const pageSize = Math.min(120, Math.max(1, params.pageSize || 24));
 
   if (!status.connected || !status.schemaReady || status.totalFragrances === 0) {
     return {
@@ -603,7 +625,6 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
   const provider = getProvider();
 
   if (provider === 'sqlite') {
-    if (localCatalogIndexing) return empty;
     const db = getSqliteDb()!;
     const conditions: string[] = [];
     const values: (string | number)[] = [];
@@ -624,8 +645,8 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
     }
 
     if (params.perfumer && params.perfumer.trim()) {
-      conditions.push(`lower(f.perfumers_text) LIKE ?`);
-      values.push(`%${params.perfumer.trim().toLowerCase()}%`);
+      conditions.push(`lower(f.perfumers_text) LIKE ? ESCAPE '\\'`);
+      values.push(`%${escapeLikePattern(params.perfumer.trim().toLowerCase())}%`);
     }
 
     if (params.country && params.country.trim()) {
@@ -639,8 +660,8 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
     }
 
     if (params.accord && params.accord.trim()) {
-      conditions.push(`lower(f.accords_text) LIKE ?`);
-      values.push(`%${params.accord.trim().toLowerCase()}%`);
+      conditions.push(`lower(f.accords_text) LIKE ? ESCAPE '\\'`);
+      values.push(`%${escapeLikePattern(params.accord.trim().toLowerCase())}%`);
     }
 
     const combinedNotes = Array.from(
@@ -654,9 +675,21 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
       )
     );
     for (const noteTerm of combinedNotes) {
-      conditions.push(`lower(f.notes_text) LIKE ?`);
-      values.push(`%${noteTerm.toLowerCase()}%`);
+      conditions.push(`lower(f.notes_text) LIKE ? ESCAPE '\\'`);
+      values.push(`%${escapeLikePattern(noteTerm.toLowerCase())}%`);
     }
+
+    const addTierNoteConditions = (terms: string[] | undefined, col: string) => {
+      if (!Array.isArray(terms)) return;
+      const cleanTerms = Array.from(new Set(terms.map((n) => n.trim()).filter(Boolean)));
+      for (const term of cleanTerms) {
+        conditions.push(`lower(f.${col}) LIKE ? ESCAPE '\\'`);
+        values.push(`%${escapeLikePattern(term.toLowerCase())}%`);
+      }
+    };
+    addTierNoteConditions(params.topNotes, 'top_notes_json');
+    addTierNoteConditions(params.middleNotes, 'middle_notes_json');
+    addTierNoteConditions(params.baseNotes, 'base_notes_json');
 
     if (typeof params.yearMin === 'number' && Number.isFinite(params.yearMin)) {
       conditions.push(`f.release_year >= ?`);
@@ -808,9 +841,9 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
     if (params.q && params.q.trim()) {
       const q = params.q.trim();
       conditions.push(
-        `(f.search_vector @@ plainto_tsquery('simple', $${idx}) OR f.name ILIKE $${idx + 1} OR f.brand_name ILIKE $${idx + 1})`
+        `(f.search_vector @@ plainto_tsquery('simple', $${idx}) OR f.name ILIKE $${idx + 1} ESCAPE '\\' OR f.brand_name ILIKE $${idx + 1} ESCAPE '\\')`
       );
-      values.push(q, `%${q}%`);
+      values.push(q, `%${escapeLikePattern(q)}%`);
       idx += 2;
     }
 
@@ -821,8 +854,8 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
     }
 
     if (params.perfumer && params.perfumer.trim()) {
-      conditions.push(`EXISTS (SELECT 1 FROM unnest(f.perfumers) p WHERE lower(p) LIKE lower($${idx}))`);
-      values.push(`%${params.perfumer.trim()}%`);
+      conditions.push(`EXISTS (SELECT 1 FROM unnest(f.perfumers) p WHERE lower(p) LIKE lower($${idx}) ESCAPE '\\')`);
+      values.push(`%${escapeLikePattern(params.perfumer.trim())}%`);
       idx += 1;
     }
 
@@ -855,10 +888,23 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
       )
     );
     for (const noteTerm of pgNotes) {
-      conditions.push(`EXISTS (SELECT 1 FROM unnest(f.all_notes) n WHERE lower(n) LIKE lower($${idx}))`);
-      values.push(`%${noteTerm}%`);
+      conditions.push(`EXISTS (SELECT 1 FROM unnest(f.all_notes) n WHERE lower(n) LIKE lower($${idx}) ESCAPE '\\')`);
+      values.push(`%${escapeLikePattern(noteTerm)}%`);
       idx += 1;
     }
+
+    const addPgTierNoteConditions = (terms: string[] | undefined, col: 'top_notes' | 'middle_notes' | 'base_notes') => {
+      if (!Array.isArray(terms)) return;
+      const cleanTerms = Array.from(new Set(terms.map((n) => n.trim()).filter(Boolean)));
+      for (const term of cleanTerms) {
+        conditions.push(`EXISTS (SELECT 1 FROM unnest(f.${col}) n WHERE lower(n) LIKE lower($${idx}) ESCAPE '\\')`);
+        values.push(`%${escapeLikePattern(term)}%`);
+        idx += 1;
+      }
+    };
+    addPgTierNoteConditions(params.topNotes, 'top_notes');
+    addPgTierNoteConditions(params.middleNotes, 'middle_notes');
+    addPgTierNoteConditions(params.baseNotes, 'base_notes');
 
     if (typeof params.yearMin === 'number' && Number.isFinite(params.yearMin)) {
       conditions.push(`f.release_year >= $${idx}`);
@@ -1009,13 +1055,17 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
   const supabase = getSupabase()!;
   let query = supabase.from('fragrances').select('*', { count: 'exact' });
   if (params.q && params.q.trim()) {
-    const q = params.q.trim();
-    query = query.or(`name.ilike.%${q}%,brand_name.ilike.%${q}%`);
+    const safeQ = sanitizePostgrestSearchTerm(params.q);
+    if (safeQ) {
+      query = query.or(`name.ilike.%${safeQ}%,brand_name.ilike.%${safeQ}%`);
+    }
   }
-  if (params.brand && params.brand.trim()) query = query.ilike('brand_name', params.brand.trim());
-  if (params.perfumer && params.perfumer.trim()) query = query.ilike('perfumers_text', `%${params.perfumer.trim()}%`);
-  if (params.country && params.country.trim()) query = query.ilike('country', params.country.trim());
-  if (params.gender && params.gender !== 'all') query = query.ilike('gender', params.gender.trim());
+  if (params.brand && params.brand.trim()) query = query.ilike('brand_name', escapeLikePattern(params.brand.trim()));
+  if (params.perfumer && params.perfumer.trim()) {
+    query = query.ilike('perfumers_text', `%${escapeLikePattern(params.perfumer.trim())}%`);
+  }
+  if (params.country && params.country.trim()) query = query.ilike('country', escapeLikePattern(params.country.trim()));
+  if (params.gender && params.gender !== 'all') query = query.ilike('gender', escapeLikePattern(params.gender.trim()));
   if (params.accord && params.accord.trim()) query = query.contains('main_accords', [params.accord.trim()]);
   const sbNotes = Array.from(
     new Set(
@@ -1028,6 +1078,15 @@ export async function queryCatalogPage(params: CatalogSearchParams): Promise<Cat
     )
   );
   if (sbNotes.length > 0) query = query.contains('all_notes', sbNotes);
+  if (Array.isArray(params.topNotes) && params.topNotes.length > 0) {
+    query = query.contains('top_notes', params.topNotes);
+  }
+  if (Array.isArray(params.middleNotes) && params.middleNotes.length > 0) {
+    query = query.contains('middle_notes', params.middleNotes);
+  }
+  if (Array.isArray(params.baseNotes) && params.baseNotes.length > 0) {
+    query = query.contains('base_notes', params.baseNotes);
+  }
   if (typeof params.yearMin === 'number') query = query.gte('release_year', params.yearMin);
   if (typeof params.yearMax === 'number') query = query.lte('release_year', params.yearMax);
   if (typeof params.minRating === 'number' && params.minRating > 0) {
@@ -1137,6 +1196,7 @@ export async function getCatalogFacets(): Promise<CatalogFacets> {
   const provider = getProvider();
 
   if (provider === 'sqlite') {
+    if (localCatalogIndexing) return empty;
     const db = getSqliteDb()!;
     try {
       const brands = db
@@ -1183,24 +1243,42 @@ export async function getCatalogFacets(): Promise<CatalogFacets> {
 
       const sampleRows = db
         .prepare(
-          `SELECT main_accords_json, all_notes_json FROM fragrances ORDER BY rating_count DESC LIMIT 15000`
+          `SELECT main_accords_json, all_notes_json, top_notes_json, middle_notes_json, base_notes_json FROM fragrances ORDER BY rating_count DESC LIMIT 15000`
         )
-        .all() as { main_accords_json: string; all_notes_json: string }[];
+        .all() as {
+        main_accords_json: string;
+        all_notes_json: string;
+        top_notes_json: string;
+        middle_notes_json: string;
+        base_notes_json: string;
+      }[];
 
       const accordCounts = new Map<string, number>();
       const noteCounts = new Map<string, { label: string; count: number }>();
+      const topNoteCounts = new Map<string, { label: string; count: number }>();
+      const heartNoteCounts = new Map<string, { label: string; count: number }>();
+      const baseNoteCounts = new Map<string, { label: string; count: number }>();
+
+      const bumpMap = (map: Map<string, { label: string; count: number }>, rawList: string[]) => {
+        for (const n of rawList) {
+          const clean = n.trim();
+          if (!clean) continue;
+          const key = clean.toLowerCase();
+          const prev = map.get(key);
+          if (prev) prev.count += 1;
+          else map.set(key, { label: clean, count: 1 });
+        }
+      };
 
       for (const row of sampleRows) {
         for (const a of safeParseJsonArray(row.main_accords_json)) {
           const key = a.toLowerCase();
           accordCounts.set(key, (accordCounts.get(key) || 0) + 1);
         }
-        for (const n of safeParseJsonArray(row.all_notes_json)) {
-          const key = n.toLowerCase();
-          const prev = noteCounts.get(key);
-          if (prev) prev.count += 1;
-          else noteCounts.set(key, { label: n, count: 1 });
-        }
+        bumpMap(noteCounts, safeParseJsonArray(row.all_notes_json));
+        bumpMap(topNoteCounts, safeParseJsonArray(row.top_notes_json));
+        bumpMap(heartNoteCounts, safeParseJsonArray(row.middle_notes_json));
+        bumpMap(baseNoteCounts, safeParseJsonArray(row.base_notes_json));
       }
 
       const accords = Array.from(accordCounts.entries())
@@ -1208,10 +1286,18 @@ export async function getCatalogFacets(): Promise<CatalogFacets> {
         .slice(0, 60)
         .map(([name, count]) => ({ name, count }));
 
-      const notes = Array.from(noteCounts.values())
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 200)
-        .map((x) => ({ name: x.label, count: x.count }));
+      const sortMapTop = (map: Map<string, { label: string; count: number }>, limit: number) =>
+        Array.from(map.values())
+          .sort((a, b) => b.count - a.count)
+          .slice(0, limit)
+          .map((x) => ({ name: x.label, count: x.count }));
+
+      const notes = sortMapTop(noteCounts, 200);
+      const pyramidNotes = {
+        top: sortMapTop(topNoteCounts, 30),
+        heart: sortMapTop(heartNoteCounts, 30),
+        base: sortMapTop(baseNoteCounts, 30),
+      };
 
       const data: CatalogFacets = {
         brands,
@@ -1220,6 +1306,7 @@ export async function getCatalogFacets(): Promise<CatalogFacets> {
         genders,
         accords,
         notes,
+        pyramidNotes,
         yearRange: {
           min: years?.min_year ?? null,
           max: years?.max_year ?? null,
@@ -1235,7 +1322,7 @@ export async function getCatalogFacets(): Promise<CatalogFacets> {
   if (provider !== 'postgres') return empty;
 
   try {
-    const [brandsRes, perfumersRes, countriesRes, gendersRes, accordsRes, notesRes, yearsRes] =
+    const [brandsRes, perfumersRes, countriesRes, gendersRes, accordsRes, notesRes, topRes, heartRes, baseRes, yearsRes] =
       await Promise.all([
         queryPg<{ name: string; count: number }>(
           `SELECT name, fragrance_count AS count FROM brands WHERE fragrance_count > 0 ORDER BY fragrance_count DESC, name ASC LIMIT 250`,
@@ -1273,6 +1360,27 @@ export async function getCatalogFacets(): Promise<CatalogFacets> {
           undefined,
           'facets-notes'
         ),
+        queryPg<{ name: string; count: number }>(
+          `SELECT n AS name, COUNT(*)::int AS count
+           FROM (SELECT unnest(top_notes) AS n FROM fragrances LIMIT 30000) sub
+           GROUP BY 1 ORDER BY 2 DESC LIMIT 30`,
+          undefined,
+          'facets-top-notes'
+        ),
+        queryPg<{ name: string; count: number }>(
+          `SELECT n AS name, COUNT(*)::int AS count
+           FROM (SELECT unnest(middle_notes) AS n FROM fragrances LIMIT 30000) sub
+           GROUP BY 1 ORDER BY 2 DESC LIMIT 30`,
+          undefined,
+          'facets-heart-notes'
+        ),
+        queryPg<{ name: string; count: number }>(
+          `SELECT n AS name, COUNT(*)::int AS count
+           FROM (SELECT unnest(base_notes) AS n FROM fragrances LIMIT 30000) sub
+           GROUP BY 1 ORDER BY 2 DESC LIMIT 30`,
+          undefined,
+          'facets-base-notes'
+        ),
         queryPg<{ min_year: number | null; max_year: number | null }>(
           `SELECT MIN(release_year) AS min_year, MAX(release_year) AS max_year FROM fragrances WHERE release_year IS NOT NULL`,
           undefined,
@@ -1287,6 +1395,11 @@ export async function getCatalogFacets(): Promise<CatalogFacets> {
       genders: gendersRes.rows,
       accords: accordsRes.rows,
       notes: notesRes.rows,
+      pyramidNotes: {
+        top: topRes.rows,
+        heart: heartRes.rows,
+        base: baseRes.rows,
+      },
       yearRange: {
         min: yearsRes.rows[0]?.min_year ?? null,
         max: yearsRes.rows[0]?.max_year ?? null,
@@ -1363,11 +1476,11 @@ export async function getFragranceDetailById(idOrExternalId: string): Promise<{
                ORDER BY (i2.license_status = 'permitted') DESC, i2.is_primary DESC, i2.id ASC
                LIMIT 1
              )
-           WHERE f.id <> ? AND lower(f.accords_text) LIKE ?
+           WHERE f.id <> ? AND lower(f.accords_text) LIKE ? ESCAPE '\\'
            ORDER BY f.rating_count DESC, COALESCE(f.rating_value, -1) DESC
            LIMIT 4`
         )
-        .all(fragrance.id, `%${topAccord.toLowerCase()}%`) as Record<string, unknown>[];
+        .all(fragrance.id, `%${escapeLikePattern(topAccord.toLowerCase())}%`) as Record<string, unknown>[];
       similar = simRows.map(mapSqliteRowToFragrance).map(enrichFragranceClassification);
     }
 
@@ -1589,4 +1702,558 @@ export async function getDiscoverSections(): Promise<DiscoverSectionsResponse> {
   }
   return data;
 }
+
+export async function listTopFragrancesForSitemap(
+  limit = 200
+): Promise<Array<{ id: string; name: string; brandName: string }>> {
+  const safeLimit = Math.min(500, Math.max(1, limit));
+  const provider = getProvider();
+  if (provider === 'none') return [];
+
+  try {
+    if (provider === 'sqlite') {
+      if (localCatalogIndexing) return [];
+      const db = getSqliteDb();
+      if (!db) return [];
+      const rows = db
+        .prepare(
+          `SELECT id, name, brand_name AS brandName
+           FROM fragrances
+           ORDER BY rating_count DESC, COALESCE(rating_value, -1) DESC
+           LIMIT ?`
+        )
+        .all(safeLimit) as Array<{ id: string; name: string; brandName: string }>;
+      return rows.map((r) => ({
+        id: String(r.id),
+        name: String(r.name),
+        brandName: String(r.brandName),
+      }));
+    }
+
+    if (provider === 'postgres') {
+      const res = await queryPg<{ id: string; name: string; brand_name: string }>(
+        `SELECT id, name, brand_name
+         FROM fragrances
+         ORDER BY rating_count DESC, rating_value DESC NULLS LAST
+         LIMIT $1`,
+        [safeLimit],
+        'sitemap-fragrances'
+      );
+      return res.rows.map((r) => ({
+        id: String(r.id),
+        name: String(r.name),
+        brandName: String(r.brand_name),
+      }));
+    }
+
+    const supabase = getSupabase();
+    if (!supabase) return [];
+    const { data } = await supabase
+      .from('fragrances')
+      .select('id, name, brand_name')
+      .order('rating_count', { ascending: false })
+      .limit(safeLimit);
+    return (data || []).map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      brandName: String(r.brand_name),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+interface DirectoryAccumulator {
+  name: string;
+  fragranceCount: number;
+  countryCounts?: Map<string, number>;
+  ratingSum: number;
+  ratingWeight: number;
+  accords: Map<string, number>;
+  related: Map<string, number>;
+  firstYear: number | null;
+  lastYear: number | null;
+  previewIds: string[];
+  previewMeta: Map<string, { name: string; brandName: string; releaseYear: number | null; ratingValue: number | null }>;
+}
+
+async function hydrateDirectoryPreviews<T extends { previews: DirectoryFragrancePreview[] }>(
+  items: T[],
+  previewIdsByIdx: string[][]
+): Promise<T[]> {
+  const flatIds = Array.from(new Set(previewIdsByIdx.flat().filter(Boolean)));
+  if (flatIds.length === 0) return items;
+  const fetched = await getFragrancesByIds(flatIds.slice(0, 180));
+  const byId = new Map<string, FragranceSummary>(fetched.map((f) => [f.id, f]));
+
+  return items.map((item, idx) => {
+    const ids = previewIdsByIdx[idx] || [];
+    const hydrated = item.previews.map((prev, pIdx) => {
+      const id = ids[pIdx] || prev.id;
+      const found = byId.get(id);
+      return found
+        ? {
+            id: found.id,
+            name: found.name,
+            brandName: found.brandName,
+            releaseYear: found.releaseYear,
+            ratingValue: found.ratingValue,
+            image: found.image,
+          }
+        : prev;
+    });
+    return { ...item, previews: hydrated };
+  });
+}
+
+async function getAllPerfumersDirectoryCached(): Promise<PerfumerDirectoryItem[]> {
+  if (perfumersDirCache && perfumersDirCache.expiresAt > Date.now()) {
+    return perfumersDirCache.data;
+  }
+
+  const provider = getProvider();
+  if (provider === 'none' || (provider === 'sqlite' && localCatalogIndexing)) {
+    return [];
+  }
+
+  const map = new Map<string, DirectoryAccumulator>();
+  const ingestRow = (row: {
+    id: string;
+    name: string;
+    brandName: string;
+    releaseYear: number | null;
+    ratingValue: number | null;
+    ratingCount: number;
+    perfumers: string[];
+    mainAccords: string[];
+  }) => {
+    for (const rawP of row.perfumers) {
+      const clean = rawP.trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      let acc = map.get(key);
+      if (!acc) {
+        acc = {
+          name: clean,
+          fragranceCount: 0,
+          ratingSum: 0,
+          ratingWeight: 0,
+          accords: new Map(),
+          related: new Map(),
+          firstYear: null,
+          lastYear: null,
+          previewIds: [],
+          previewMeta: new Map(),
+        };
+        map.set(key, acc);
+      }
+      acc.fragranceCount += 1;
+      if (row.ratingValue !== null && row.ratingValue > 0) {
+        const w = Math.max(1, row.ratingCount || 1);
+        acc.ratingSum += row.ratingValue * w;
+        acc.ratingWeight += w;
+      }
+      if (row.releaseYear && row.releaseYear >= 1800 && row.releaseYear <= 2100) {
+        acc.firstYear = acc.firstYear === null ? row.releaseYear : Math.min(acc.firstYear, row.releaseYear);
+        acc.lastYear = acc.lastYear === null ? row.releaseYear : Math.max(acc.lastYear, row.releaseYear);
+      }
+      if (row.brandName) {
+        acc.related.set(row.brandName, (acc.related.get(row.brandName) || 0) + 1);
+      }
+      for (const a of row.mainAccords.slice(0, 3)) {
+        const normA = a.trim().toLowerCase();
+        if (normA) acc.accords.set(normA, (acc.accords.get(normA) || 0) + 1);
+      }
+      if (acc.previewIds.length < 3 && !acc.previewMeta.has(row.id)) {
+        acc.previewIds.push(row.id);
+        acc.previewMeta.set(row.id, {
+          name: row.name,
+          brandName: row.brandName,
+          releaseYear: row.releaseYear,
+          ratingValue: row.ratingValue,
+        });
+      }
+    }
+  };
+
+  if (provider === 'sqlite') {
+    const db = getSqliteDb();
+    if (!db) return [];
+    const rows = db
+      .prepare(
+        `SELECT id, name, brand_name, release_year, rating_value, rating_count, perfumers_json, main_accords_json
+         FROM fragrances
+         WHERE perfumers_json <> '[]'
+         ORDER BY rating_count DESC, COALESCE(rating_value, -1) DESC`
+      )
+      .all() as Array<{
+      id: string;
+      name: string;
+      brand_name: string;
+      release_year: number | null;
+      rating_value: number | null;
+      rating_count: number | null;
+      perfumers_json: string;
+      main_accords_json: string;
+    }>;
+
+    for (const r of rows) {
+      ingestRow({
+        id: String(r.id),
+        name: String(r.name),
+        brandName: String(r.brand_name || ''),
+        releaseYear: r.release_year ?? null,
+        ratingValue: r.rating_value ?? null,
+        ratingCount: Number(r.rating_count || 0),
+        perfumers: safeParseJsonArray(r.perfumers_json),
+        mainAccords: safeParseJsonArray(r.main_accords_json),
+      });
+    }
+  } else if (provider === 'postgres') {
+    const res = await queryPg<{
+      id: string;
+      name: string;
+      brand_name: string;
+      release_year: number | null;
+      rating_value: number | null;
+      rating_count: number | null;
+      perfumers: string[];
+      main_accords: string[];
+    }>(
+      `SELECT id, name, brand_name, release_year, rating_value, rating_count, perfumers, main_accords
+       FROM fragrances
+       WHERE cardinality(perfumers) > 0
+       ORDER BY rating_count DESC NULLS LAST
+       LIMIT 35000`,
+      undefined,
+      'perfumers-directory'
+    );
+    for (const r of res.rows) {
+      ingestRow({
+        id: String(r.id),
+        name: String(r.name),
+        brandName: String(r.brand_name || ''),
+        releaseYear: r.release_year ?? null,
+        ratingValue: r.rating_value === null ? null : Number(r.rating_value),
+        ratingCount: Number(r.rating_count || 0),
+        perfumers: Array.isArray(r.perfumers) ? r.perfumers : [],
+        mainAccords: Array.isArray(r.main_accords) ? r.main_accords : [],
+      });
+    }
+  }
+
+  const list: PerfumerDirectoryItem[] = Array.from(map.values()).map((acc) => ({
+    name: acc.name,
+    fragranceCount: acc.fragranceCount,
+    avgRating:
+      acc.ratingWeight > 0 ? Number((acc.ratingSum / acc.ratingWeight).toFixed(2)) : null,
+    topAccords: Array.from(acc.accords.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([k]) => k),
+    topBrands: Array.from(acc.related.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([k]) => k),
+    firstYear: acc.firstYear,
+    lastYear: acc.lastYear,
+    previews: acc.previewIds.map((id) => {
+      const m = acc.previewMeta.get(id)!;
+      return {
+        id,
+        name: m.name,
+        brandName: m.brandName,
+        releaseYear: m.releaseYear,
+        ratingValue: m.ratingValue,
+        image: null,
+      };
+    }),
+  }));
+
+  list.sort((a, b) => b.fragranceCount - a.fragranceCount || a.name.localeCompare(b.name));
+  perfumersDirCache = { data: list, expiresAt: Date.now() + 10 * 60 * 1000 };
+  return list;
+}
+
+async function getAllHousesDirectoryCached(): Promise<HouseDirectoryItem[]> {
+  if (housesDirCache && housesDirCache.expiresAt > Date.now()) {
+    return housesDirCache.data;
+  }
+
+  const provider = getProvider();
+  if (provider === 'none' || (provider === 'sqlite' && localCatalogIndexing)) {
+    return [];
+  }
+
+  const map = new Map<string, DirectoryAccumulator>();
+  const ingestRow = (row: {
+    id: string;
+    name: string;
+    brandName: string;
+    country: string | null;
+    releaseYear: number | null;
+    ratingValue: number | null;
+    ratingCount: number;
+    perfumers: string[];
+    mainAccords: string[];
+  }) => {
+    const clean = row.brandName.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    let acc = map.get(key);
+    if (!acc) {
+      acc = {
+        name: clean,
+        fragranceCount: 0,
+        countryCounts: new Map(),
+        ratingSum: 0,
+        ratingWeight: 0,
+        accords: new Map(),
+        related: new Map(),
+        firstYear: null,
+        lastYear: null,
+        previewIds: [],
+        previewMeta: new Map(),
+      };
+      map.set(key, acc);
+    }
+    acc.fragranceCount += 1;
+    if (row.country) {
+      acc.countryCounts!.set(row.country, (acc.countryCounts!.get(row.country) || 0) + 1);
+    }
+    if (row.ratingValue !== null && row.ratingValue > 0) {
+      const w = Math.max(1, row.ratingCount || 1);
+      acc.ratingSum += row.ratingValue * w;
+      acc.ratingWeight += w;
+    }
+    if (row.releaseYear && row.releaseYear >= 1800 && row.releaseYear <= 2100) {
+      acc.firstYear = acc.firstYear === null ? row.releaseYear : Math.min(acc.firstYear, row.releaseYear);
+      acc.lastYear = acc.lastYear === null ? row.releaseYear : Math.max(acc.lastYear, row.releaseYear);
+    }
+    for (const p of row.perfumers.slice(0, 3)) {
+      const cleanP = p.trim();
+      if (cleanP) acc.related.set(cleanP, (acc.related.get(cleanP) || 0) + 1);
+    }
+    for (const a of row.mainAccords.slice(0, 3)) {
+      const normA = a.trim().toLowerCase();
+      if (normA) acc.accords.set(normA, (acc.accords.get(normA) || 0) + 1);
+    }
+    if (acc.previewIds.length < 3 && !acc.previewMeta.has(row.id)) {
+      acc.previewIds.push(row.id);
+      acc.previewMeta.set(row.id, {
+        name: row.name,
+        brandName: clean,
+        releaseYear: row.releaseYear,
+        ratingValue: row.ratingValue,
+      });
+    }
+  };
+
+  if (provider === 'sqlite') {
+    const db = getSqliteDb();
+    if (!db) return [];
+    const rows = db
+      .prepare(
+        `SELECT id, name, brand_name, country, release_year, rating_value, rating_count, perfumers_json, main_accords_json
+         FROM fragrances
+         ORDER BY rating_count DESC, COALESCE(rating_value, -1) DESC`
+      )
+      .all() as Array<{
+      id: string;
+      name: string;
+      brand_name: string;
+      country: string | null;
+      release_year: number | null;
+      rating_value: number | null;
+      rating_count: number | null;
+      perfumers_json: string;
+      main_accords_json: string;
+    }>;
+
+    for (const r of rows) {
+      ingestRow({
+        id: String(r.id),
+        name: String(r.name),
+        brandName: String(r.brand_name || ''),
+        country: r.country ? String(r.country) : null,
+        releaseYear: r.release_year ?? null,
+        ratingValue: r.rating_value ?? null,
+        ratingCount: Number(r.rating_count || 0),
+        perfumers: safeParseJsonArray(r.perfumers_json),
+        mainAccords: safeParseJsonArray(r.main_accords_json),
+      });
+    }
+  } else if (provider === 'postgres') {
+    const res = await queryPg<{
+      id: string;
+      name: string;
+      brand_name: string;
+      country: string | null;
+      release_year: number | null;
+      rating_value: number | null;
+      rating_count: number | null;
+      perfumers: string[];
+      main_accords: string[];
+    }>(
+      `SELECT id, name, brand_name, country, release_year, rating_value, rating_count, perfumers, main_accords
+       FROM fragrances
+       ORDER BY rating_count DESC NULLS LAST
+       LIMIT 65000`,
+      undefined,
+      'houses-directory'
+    );
+    for (const r of res.rows) {
+      ingestRow({
+        id: String(r.id),
+        name: String(r.name),
+        brandName: String(r.brand_name || ''),
+        country: r.country ? String(r.country) : null,
+        releaseYear: r.release_year ?? null,
+        ratingValue: r.rating_value === null ? null : Number(r.rating_value),
+        ratingCount: Number(r.rating_count || 0),
+        perfumers: Array.isArray(r.perfumers) ? r.perfumers : [],
+        mainAccords: Array.isArray(r.main_accords) ? r.main_accords : [],
+      });
+    }
+  }
+
+  const list: HouseDirectoryItem[] = Array.from(map.values()).map((acc) => {
+    const primaryCountry =
+      Array.from(acc.countryCounts?.entries() || []).sort((a, b) => b[1] - a[1])[0]?.[0] ||
+      null;
+    return {
+      name: acc.name,
+      fragranceCount: acc.fragranceCount,
+      country: primaryCountry,
+      tier: classifyBrandTier(acc.name, primaryCountry),
+      avgRating:
+        acc.ratingWeight > 0 ? Number((acc.ratingSum / acc.ratingWeight).toFixed(2)) : null,
+      topAccords: Array.from(acc.accords.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([k]) => k),
+      topPerfumers: Array.from(acc.related.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([k]) => k),
+      firstYear: acc.firstYear,
+      lastYear: acc.lastYear,
+      previews: acc.previewIds.map((id) => {
+        const m = acc.previewMeta.get(id)!;
+        return {
+          id,
+          name: m.name,
+          brandName: m.brandName,
+          releaseYear: m.releaseYear,
+          ratingValue: m.ratingValue,
+          image: null,
+        };
+      }),
+    };
+  });
+
+  list.sort((a, b) => b.fragranceCount - a.fragranceCount || a.name.localeCompare(b.name));
+  housesDirCache = { data: list, expiresAt: Date.now() + 10 * 60 * 1000 };
+  return list;
+}
+
+export async function getPerfumersDirectory(params: {
+  q?: string;
+  sort?: 'count_desc' | 'rating_desc' | 'name_asc';
+  page?: number;
+  pageSize?: number;
+}): Promise<PerfumerDirectoryResponse> {
+  const all = await getAllPerfumersDirectoryCached();
+  const q = params.q?.trim().toLowerCase() || '';
+  const filtered = q
+    ? all.filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) ||
+          item.topBrands.some((b) => b.toLowerCase().includes(q)) ||
+          item.topAccords.some((a) => a.toLowerCase().includes(q))
+      )
+    : all;
+
+  const sorted = [...filtered];
+  if (params.sort === 'rating_desc') {
+    sorted.sort((a, b) => (b.avgRating ?? -1) - (a.avgRating ?? -1) || b.fragranceCount - a.fragranceCount);
+  } else if (params.sort === 'name_asc') {
+    sorted.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  const pageSize = Math.min(60, Math.max(1, params.pageSize || 24));
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(totalPages, Math.max(1, params.page || 1));
+  const slice = sorted.slice((page - 1) * pageSize, page * pageSize);
+
+  const hydrated = await hydrateDirectoryPreviews(
+    slice,
+    slice.map((item) => item.previews.map((p) => p.id))
+  );
+
+  return {
+    items: hydrated,
+    total,
+    page,
+    pageSize,
+    totalPages,
+  };
+}
+
+export async function getHousesDirectory(params: {
+  q?: string;
+  tier?: 'all' | 'niche' | 'designer' | 'dupe' | 'atelier';
+  country?: string;
+  sort?: 'count_desc' | 'rating_desc' | 'name_asc';
+  page?: number;
+  pageSize?: number;
+}): Promise<HouseDirectoryResponse> {
+  const all = await getAllHousesDirectoryCached();
+  const q = params.q?.trim().toLowerCase() || '';
+  const tier = params.tier && params.tier !== 'all' ? params.tier : null;
+  const country = params.country?.trim().toLowerCase() || '';
+
+  const filtered = all.filter((item) => {
+    if (tier && item.tier !== tier) return false;
+    if (country && (item.country || '').toLowerCase() !== country) return false;
+    if (q) {
+      return (
+        item.name.toLowerCase().includes(q) ||
+        (item.country || '').toLowerCase().includes(q) ||
+        item.topPerfumers.some((p) => p.toLowerCase().includes(q)) ||
+        item.topAccords.some((a) => a.toLowerCase().includes(q))
+      );
+    }
+    return true;
+  });
+
+  const sorted = [...filtered];
+  if (params.sort === 'rating_desc') {
+    sorted.sort((a, b) => (b.avgRating ?? -1) - (a.avgRating ?? -1) || b.fragranceCount - a.fragranceCount);
+  } else if (params.sort === 'name_asc') {
+    sorted.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  const pageSize = Math.min(60, Math.max(1, params.pageSize || 24));
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(totalPages, Math.max(1, params.page || 1));
+  const slice = sorted.slice((page - 1) * pageSize, page * pageSize);
+
+  const hydrated = await hydrateDirectoryPreviews(
+    slice,
+    slice.map((item) => item.previews.map((p) => p.id))
+  );
+
+  return {
+    items: hydrated,
+    total,
+    page,
+    pageSize,
+    totalPages,
+  };
+}
+
+
 

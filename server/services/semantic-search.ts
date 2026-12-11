@@ -20,7 +20,24 @@ export interface SemanticSearchResult {
 const EMBEDDING_MODEL = 'gemini-embedding-2';
 const MAX_CACHE_ENTRIES = 600;
 const EMBED_TIMEOUT_MS = 22_000;
-const ALLOWED_MEDIA_MIME_PREFIXES = ['image/', 'audio/'];
+const ALLOWED_MEDIA_MIMES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/ogg',
+  'audio/webm',
+  'audio/aac',
+  'audio/mp4',
+  'audio/flac',
+]);
 
 const embeddingCache = new Map<string, number[]>();
 
@@ -67,21 +84,25 @@ function formatFragranceProfile(f: FragranceSummary): string {
   return parts.filter(Boolean).join('. ');
 }
 
-function sanitizeBase64Media(rawData?: string, rawMimeType?: string): { data: string; mimeType: string } | null {
+export function sanitizeBase64Media(
+  rawData?: string,
+  rawMimeType?: string
+): { data: string; mimeType: string } | null {
   if (!rawData || typeof rawData !== 'string') return null;
   let mimeType = typeof rawMimeType === 'string' ? rawMimeType.trim().toLowerCase() : '';
   let base64 = rawData.trim();
 
   const dataUriMatch = base64.match(/^data:([^;]+);base64,(.+)$/i);
   if (dataUriMatch) {
-    if (!mimeType) mimeType = dataUriMatch[1].toLowerCase();
+    if (!mimeType) mimeType = dataUriMatch[1].trim().toLowerCase();
     base64 = dataUriMatch[2];
   }
 
-  if (!mimeType || !ALLOWED_MEDIA_MIME_PREFIXES.some((p) => mimeType.startsWith(p))) {
+  mimeType = mimeType.split(';')[0].trim();
+  if (!mimeType || !ALLOWED_MEDIA_MIMES.has(mimeType)) {
     return null;
   }
-  if (!base64 || base64.length > 7_500_000) {
+  if (!base64 || base64.length > 5_500_000) {
     return null;
   }
   return { data: base64, mimeType };

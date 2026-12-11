@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { resolvePgSslConfig } from '../scripts/lib/pg-ssl.mjs';
 
 const { Pool } = pg;
 
@@ -43,9 +44,6 @@ export function createConfiguredPool(
   maxConnections: number,
   label: string
 ): pg.Pool {
-  const isLocal =
-    connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
-
   const pool = new Pool({
     connectionString,
     max: maxConnections,
@@ -54,7 +52,7 @@ export function createConfiguredPool(
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
     allowExitOnIdle: false,
-    ssl: isLocal ? false : { rejectUnauthorized: false },
+    ssl: resolvePgSslConfig(connectionString),
   });
 
   pool.on('error', (err) => {

@@ -364,8 +364,35 @@ function splitEnglishNoteList(segment) {
   );
 }
 
+function extractPerfumersFromDescription(description) {
+  if (!description) return [];
+  const patterns = [
+    /was created by\s+([^.;]+?)(?:\.|;|\s+Top notes?|\s+middle notes?|\s+base notes?|\s+This perfume|$)/i,
+    /(?:The\s+)?noses?\s+behind\s+this\s+fragrance\s+(?:is|are)\s+([^.;]+?)(?:\.|;|\s+Top notes?|$)/i,
+  ];
+  for (const re of patterns) {
+    const match = description.match(re);
+    if (match && match[1]) {
+      const cleaned = match[1]
+        .replace(/\s+and\s+/gi, ', ')
+        .split(',')
+        .map((s) => cleanDisplayToken(s))
+        .filter(
+          (s) =>
+            s &&
+            s.length >= 3 &&
+            s.length <= 60 &&
+            !/^(unknown|none|various|in-house|house)$/i.test(s) &&
+            !/\bnotes?\b/i.test(s)
+        );
+      if (cleaned.length > 0) return Array.from(new Set(cleaned));
+    }
+  }
+  return [];
+}
+
 /**
- * Extracts brand, launch year, and pyramid notes embedded inside Fragrantica description prose.
+ * Extracts brand, launch year, perfumers, and pyramid notes embedded inside Fragrantica description prose.
  */
 function parseDescriptionMetadata(description) {
   if (!description) {
@@ -373,6 +400,7 @@ function parseDescriptionMetadata(description) {
       brandFromDesc: '',
       nameFromDesc: '',
       yearFromDesc: null,
+      perfumersFromDesc: [],
       topFromDesc: [],
       middleFromDesc: [],
       baseFromDesc: [],
@@ -390,6 +418,7 @@ function parseDescriptionMetadata(description) {
 
   const yearMatch = description.match(/was launched in (\d{4})/i);
   const yearFromDesc = yearMatch ? parseYear(yearMatch[1]) : null;
+  const perfumersFromDesc = extractPerfumersFromDescription(description);
 
   const topMatch = description.match(/Top notes? (?:are|is)\s+([^;.]+)/i);
   const midMatch = description.match(/middle notes? (?:are|is)\s+([^;.]+)/i);
@@ -411,6 +440,7 @@ function parseDescriptionMetadata(description) {
     brandFromDesc,
     nameFromDesc,
     yearFromDesc,
+    perfumersFromDesc,
     topFromDesc,
     middleFromDesc,
     baseFromDesc,
@@ -529,11 +559,12 @@ export function normalizeCatalogRow(row, datasetName = 'fra_perfumes') {
     getField(lowerRow, ['rating count', 'rating_count', 'votes', 'reviews'])
   );
 
-  const perfumers = parseStringList([
+  const csvPerfumers = parseStringList([
     ...parseStringList(getField(lowerRow, ['perfumers', 'perfumer', 'nose'])),
     cleanDisplayToken(getField(lowerRow, ['perfumer1'])),
     cleanDisplayToken(getField(lowerRow, ['perfumer2'])),
   ]);
+  const perfumers = csvPerfumers.length > 0 ? csvPerfumers : descMeta.perfumersFromDesc;
 
   const mainAccords = parseStringList([
     ...parseStringList(getField(lowerRow, ['main accords', 'main_accords', 'accords'])),

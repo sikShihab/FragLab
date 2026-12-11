@@ -5,7 +5,7 @@ import {
   fetchCatalogPage,
   fetchFragranceDetail,
   fetchScentoPortrait,
-  isSafeExternalUrl,
+  isPublicSourceUrl,
 } from '../lib/api';
 import { getFragranceAtmosphere } from '../lib/atmosphere';
 import type {
@@ -39,6 +39,8 @@ interface FragranceDetailModalProps {
   onToggleWishlist: (fragrance: Fragrance) => void;
   onToggleShelf: (fragrance: Fragrance) => void;
   onToggleCompare: (fragrance: Fragrance) => void;
+  onSelectHouse?: (houseName: string) => void;
+  onSelectPerfumer?: (perfumerName: string) => void;
   onUpdateShelfEntry?: (
     id: string,
     patch: Partial<
@@ -63,6 +65,8 @@ export function FragranceDetailModal({
   onToggleWishlist,
   onToggleShelf,
   onToggleCompare,
+  onSelectHouse,
+  onSelectPerfumer,
   onUpdateShelfEntry,
 }: FragranceDetailModalProps) {
   const [detail, setDetail] = useState<Fragrance | null>(fragrance);
@@ -254,13 +258,9 @@ export function FragranceDetailModal({
   };
 
   const tastingNote = buildTastingObservation(detail, topNotes, baseNotes);
-  const safeExternalUrl = isSafeExternalUrl(detail.sourceUrl)
+  const safeExternalUrl = isPublicSourceUrl(detail.sourceUrl)
     ? detail.sourceUrl
     : null;
-  const safeScentoPageUrl =
-    scentoPortrait?.scento_page && isSafeExternalUrl(scentoPortrait.scento_page.url)
-      ? scentoPortrait.scento_page.url
-      : null;
 
   const currentShelfEntry = shelfEntries.find((s) => s.fragrance.id === detail.id);
 
@@ -274,7 +274,7 @@ export function FragranceDetailModal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.16 }}
-        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-4 sm:p-6 lg:p-10"
+        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/80 p-2 sm:p-6 lg:p-10"
         onClick={onClose}
       >
         <motion.div
@@ -285,13 +285,33 @@ export function FragranceDetailModal({
           className="lg-panel relative my-auto w-full max-w-5xl overflow-hidden text-black"
           onClick={(e) => e.stopPropagation()}
         >
+          {/* Sticky mobile top bar so user can dismiss at any scroll depth */}
+          <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b-2 border-black bg-[#CCFF00] px-3.5 py-2 md:hidden">
+            <div className="min-w-0">
+              <p className="truncate font-mono-tabular text-[10px] font-medium uppercase tracking-[0.1em] text-black">
+                {detail.brandName}
+              </p>
+              <p className="truncate font-display text-base uppercase leading-none text-black">
+                {detail.name}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close fragrance monograph"
+              className="lg-btn inline-flex h-8 w-8 shrink-0 items-center justify-center"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={onClose}
             aria-label="Close fragrance monograph"
-            className="lg-btn absolute right-4 top-4 z-20 inline-flex h-9 w-9 items-center justify-center"
+            className="lg-btn absolute right-4 top-4 z-30 hidden h-10 w-10 items-center justify-center md:inline-flex"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <div className="grid grid-cols-1 md:grid-cols-12 md:divide-x md:divide-[var(--border-hairline)]">
@@ -311,48 +331,85 @@ export function FragranceDetailModal({
               onToggleShelf={onToggleShelf}
               onToggleWishlist={onToggleWishlist}
               onToggleCompare={onToggleCompare}
+              onSelectHouse={onSelectHouse}
+              onSelectPerfumer={onSelectPerfumer}
               onUpdateShelfEntry={onUpdateShelfEntry}
             />
 
-            <div className="p-6 sm:p-8 md:col-span-7">
-              <div className="pr-10">
-                <p className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.18em] text-[#475569]">
-                  {detail.brandName}
+            <div className="p-4 sm:p-8 md:col-span-7">
+              <div className="md:pr-14">
+                <p className="font-mono-tabular text-[11px] font-medium uppercase tracking-[0.16em] text-[#475569]">
+                  {onSelectHouse ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectHouse(detail.brandName)}
+                      className="uppercase underline-offset-4 hover:text-black hover:underline"
+                    >
+                      {detail.brandName}
+                    </button>
+                  ) : (
+                    detail.brandName
+                  )}
                   {concentrationLabel ? ` · ${concentrationLabel}` : ''}
                 </p>
                 <h2
                   id="fragrance-detail-title"
-                  className="mt-1.5 font-display text-3xl font-semibold leading-tight text-[var(--text-primary)] sm:text-4xl [text-wrap:balance]"
+                  className="mt-1.5 font-display text-2xl font-normal leading-tight text-black sm:text-4xl [text-wrap:balance]"
                 >
                   {detail.name}
                 </h2>
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-normal text-[#334155]">
                   {releaseYear && <span className="font-mono-tabular">{releaseYear}</span>}
                   {releaseYear && <span aria-hidden="true">·</span>}
                   <span className="capitalize">{detail.gender}</span>
                   {detail.ratingValue !== null && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono-tabular font-medium text-[var(--text-primary)]">
+                      <span className="font-mono-tabular font-medium text-black">
                         {detail.ratingValue.toFixed(2)} / 5.00
                       </span>
-                      <span className="font-mono-tabular text-[var(--text-muted)]">
+                      <span className="font-mono-tabular text-[#475569]">
                         ({detail.ratingCount.toLocaleString()} reviews)
                       </span>
                     </>
                   )}
                 </div>
+                {perfumers.length > 0 && (
+                  <p className="mt-1.5 text-xs font-normal text-[#334155]">
+                    <span className="font-mono-tabular text-[10px] font-medium uppercase tracking-[0.08em] text-[#475569]">
+                      Perfumer{perfumers.length > 1 ? 's' : ''}:
+                    </span>{' '}
+                    {onSelectPerfumer ? (
+                      <span className="inline-flex flex-wrap gap-x-1.5 gap-y-0.5 font-normal text-black">
+                        {perfumers.map((nose, idx) => (
+                          <span key={nose}>
+                            <button
+                              type="button"
+                              onClick={() => onSelectPerfumer(nose)}
+                              className="underline-offset-4 hover:underline"
+                            >
+                              {nose}
+                            </button>
+                            {idx < perfumers.length - 1 ? ',' : ''}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="font-normal text-black">{perfumers.join(', ')}</span>
+                    )}
+                  </p>
+                )}
               </div>
 
-              <div className="mt-6 border-b border-[var(--border-hairline)] pb-4">
-                <div className="lg-pill-track inline-flex flex-wrap items-center gap-1 p-1">
+              <div className="mt-4 border-b border-black/15 pb-3.5 sm:mt-6 sm:pb-4">
+                <div className="lg-pill-track no-scrollbar inline-flex max-w-full items-center gap-1 overflow-x-auto p-1">
                   <button
                     type="button"
                     onClick={() => setActiveTab('dossier')}
-                    className={`lg-pill px-4 py-1.5 text-xs font-semibold ${
+                    className={`lg-pill min-h-[30px] shrink-0 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap sm:min-h-0 sm:px-4 sm:py-1.5 sm:text-xs ${
                       activeTab === 'dossier'
                         ? 'lg-pill-active'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        : 'text-[#475569] hover:text-black'
                     }`}
                   >
                     Pyramid &amp; Lineage
@@ -360,10 +417,10 @@ export function FragranceDetailModal({
                   <button
                     type="button"
                     onClick={() => setActiveTab('3d')}
-                    className={`lg-pill px-4 py-1.5 text-xs font-semibold ${
+                    className={`lg-pill min-h-[30px] shrink-0 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap sm:min-h-0 sm:px-4 sm:py-1.5 sm:text-xs ${
                       activeTab === '3d'
                         ? 'lg-pill-active'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        : 'text-[#475569] hover:text-black'
                     }`}
                   >
                     3D Specimen
@@ -371,10 +428,10 @@ export function FragranceDetailModal({
                   <button
                     type="button"
                     onClick={() => setActiveTab('fingerprint')}
-                    className={`lg-pill px-4 py-1.5 text-xs font-semibold ${
+                    className={`lg-pill min-h-[30px] shrink-0 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap sm:min-h-0 sm:px-4 sm:py-1.5 sm:text-xs ${
                       activeTab === 'fingerprint'
                         ? 'lg-pill-active'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        : 'text-[#475569] hover:text-black'
                     }`}
                   >
                     Fingerprint
@@ -425,7 +482,6 @@ export function FragranceDetailModal({
                   topNotes={topNotes}
                   middleNotes={middleNotes}
                   baseNotes={baseNotes}
-                  safeScentoPageUrl={safeScentoPageUrl}
                   hoveredTier={hoveredTier}
                   onHoverTier={setHoveredTier}
                   activeNote={activeNote}

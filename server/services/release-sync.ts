@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { GoogleGenAI } from '@google/genai';
+import { sanitizeEditorialText } from '../../src/lib/sanitizeCopy.js';
 import { invalidateCatalogCaches } from '../db.js';
+import { fetchWithSafeRedirects } from '../security.js';
 import { invalidateIntelCaches } from './fragrance-intel.js';
 import type { ScentoPortrait } from '../types.js';
 
@@ -135,6 +137,19 @@ const HOUSE_FEEDS: HouseFeedConfig[] = [
     storeUrl: 'https://snif.co/products.json',
   },
 ];
+
+function expandSyncHostVariants(hostname: string): string[] {
+  const clean = hostname.toLowerCase();
+  return clean.startsWith('www.') ? [clean, clean.slice(4)] : [clean, `www.${clean}`];
+}
+
+const ALLOWED_SYNC_HOSTS = new Set<string>([
+  ...HOUSE_FEEDS.flatMap((f) => expandSyncHostVariants(new URL(f.storeUrl).hostname)),
+  'www.scento.com',
+  'scento.com',
+  'nstperfume.com',
+  'www.nstperfume.com',
+]);
 
 // High-visibility 2024-2026 releases missing from the mid-2024 CSV cutoff
 const KNOWN_RELEASE_YEAR_HINTS: Record<string, number> = {
@@ -460,12 +475,13 @@ async function fetchJsonSafe<T>(
 ): Promise<T | null> {
   const source = getSourceLabel(url);
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithSafeRedirects(url, {
+      allowedHosts: ALLOWED_SYNC_HOSTS,
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; FragranceLabSync/1.0)',
         Accept: 'application/json',
       },
-      signal: AbortSignal.timeout(timeoutMs),
+      timeoutMs,
     });
     if (!res.ok) {
       const msg = `HTTP ${res.status} ${res.statusText || ''}`.trim();
@@ -489,11 +505,12 @@ async function fetchTextSafe(
 ): Promise<string | null> {
   const source = getSourceLabel(url);
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithSafeRedirects(url, {
+      allowedHosts: ALLOWED_SYNC_HOSTS,
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; FragranceLabSync/1.0)',
       },
-      signal: AbortSignal.timeout(timeoutMs),
+      timeoutMs,
     });
     if (!res.ok) {
       const msg = `HTTP ${res.status} ${res.statusText || ''}`.trim();
@@ -717,12 +734,24 @@ async function collectScentoDeltaCandidates(
       // Skip re-processing if already present unless it was explicitly requested
       if (!specificQuery && existingKeys.has(key)) continue;
 
+      const cleanLede = sanitizeEditorialText(data.lede);
+      const cleanChar = sanitizeEditorialText(d.character);
+      const sanitizedPortrait: ScentoPortrait = {
+        ...data,
+        lede: cleanLede,
+        detail: {
+          ...data.detail,
+          character: cleanChar || null,
+        },
+        cite: null,
+      };
+
       candidates.push({
         sourceUrl: data.scento_page?.url || `https://www.scento.com/perfumes/${slug}`,
         slug,
         name: d.name.trim(),
         brandName: d.house.trim(),
-        gender: inferGender(d.name, data.lede || '', [], 'unisex'),
+        gender: inferGender(d.name, cleanLede, [], 'unisex'),
         releaseYear: typeof d.year === 'number' ? d.year : KNOWN_RELEASE_YEAR_HINTS[key] ?? null,
         perfumers: d.perfumer ? [d.perfumer.trim()] : [],
         mainAccords: accords,
@@ -730,9 +759,9 @@ async function collectScentoDeltaCandidates(
         middleNotes: middle,
         baseNotes: base,
         allNotes: all,
-        description: [data.lede, d.character].filter(Boolean).join(' ') || null,
+        description: [cleanLede, cleanChar].filter(Boolean).join(' ') || null,
         datasetTag: 'scento',
-        scentoPortrait: data,
+        scentoPortrait: sanitizedPortrait,
       });
     }
   }

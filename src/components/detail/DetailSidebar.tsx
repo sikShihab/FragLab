@@ -2,13 +2,15 @@ import {
   Bookmark,
   Check,
   ExternalLink,
-  Layers,
-  Scale,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { isPublicSourceUrl } from '../../lib/api';
 import type { Fragrance, ShelfEntry } from '../../types/fragrance';
 import { FragranceImageFrame } from '../FragranceImageFrame';
+import { HouseLogo } from '../directory/HouseLogo';
+import { PerfumerPortrait } from '../directory/PerfumerPortrait';
+import { CompareBottlesIcon, ShelfBottleIcon } from '../icons/FragranceIcons';
 
 function TickMeter({
   label,
@@ -63,6 +65,8 @@ interface DetailSidebarProps {
   onToggleShelf: (fragrance: Fragrance) => void;
   onToggleWishlist: (fragrance: Fragrance) => void;
   onToggleCompare: (fragrance: Fragrance) => void;
+  onSelectHouse?: (houseName: string) => void;
+  onSelectPerfumer?: (perfumerName: string) => void;
   onUpdateShelfEntry?: (
     id: string,
     patch: Partial<
@@ -90,6 +94,8 @@ export function DetailSidebar({
   onToggleShelf,
   onToggleWishlist,
   onToggleCompare,
+  onSelectHouse,
+  onSelectPerfumer,
   onUpdateShelfEntry,
 }: DetailSidebarProps) {
   const noteCount = detail.allNotes.length;
@@ -102,17 +108,17 @@ export function DetailSidebar({
       : 0;
 
   return (
-    <div className="flex flex-col justify-between bg-[#F4F4F5] p-6 text-black sm:p-8 md:col-span-5">
+    <div className="flex flex-col justify-between bg-[#F4F4F5] p-4 text-black sm:p-8 md:col-span-5">
       <div>
         <div className="flex items-center justify-between gap-2">
-          <span className="rounded-[4px] border-2 border-black bg-[#CCFF00] px-2.5 py-0.5 font-mono-tabular text-[11px] font-bold uppercase tracking-[0.12em] text-black">
+          <span className="rounded-[4px] border-2 border-black bg-[#CCFF00] px-2 py-0.5 font-mono-tabular text-[10px] font-medium uppercase tracking-[0.1em] text-black sm:px-2.5 sm:text-[11px]">
             {atmosphereLabel}
           </span>
           <button
             type="button"
             onClick={onToggleZoom}
             aria-pressed={inspectZoomed}
-            className="lg-btn inline-flex items-center gap-1.5 px-3 py-1 font-mono-tabular text-[11px]"
+            className="lg-btn inline-flex min-h-[30px] items-center gap-1 px-2.5 py-0.5 font-mono-tabular text-[10px] sm:min-h-[36px] sm:gap-1.5 sm:px-3 sm:py-1 sm:text-[11px]"
           >
             {inspectZoomed ? (
               <>
@@ -128,7 +134,7 @@ export function DetailSidebar({
           </button>
         </div>
 
-        <div className="mt-5 overflow-hidden rounded-[8px]">
+        <div className="mx-auto mt-4 max-w-[210px] overflow-hidden rounded-[8px] sm:mt-5 sm:max-w-[260px] md:max-w-none">
           <div
             className="transition-transform duration-200 ease-out motion-reduce:transform-none"
             style={{ transform: `scale(${inspectZoomed ? 1.24 : 1})` }}
@@ -138,15 +144,114 @@ export function DetailSidebar({
               brandName={detail.brandName}
               image={detail.image}
               size="detail"
+              priority
             />
           </div>
         </div>
 
-        <dl className="mt-6 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)] text-xs">
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          {onSelectHouse ? (
+            <button
+              type="button"
+              onClick={() => onSelectHouse(detail.brandName)}
+              title={`Explore ${detail.brandName}`}
+              className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] border-2 border-black bg-white p-1.5 text-left transition-colors hover:bg-[#CCFF00]"
+            >
+              <HouseLogo
+                name={detail.brandName}
+                tier={detail.classification?.tier || 'atelier'}
+                topAccord={detail.mainAccords[0] || null}
+                size="sm"
+                className="!h-9 !w-14 !shadow-none"
+              />
+              <div className="min-w-0">
+                <p className="font-mono-tabular text-[9px] uppercase tracking-[0.12em] text-[#475569]">
+                  House
+                </p>
+                <p className="truncate text-xs font-semibold text-black group-hover:underline">
+                  {detail.brandName}
+                </p>
+              </div>
+            </button>
+          ) : (
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] border-2 border-black bg-white p-1.5">
+              <HouseLogo
+                name={detail.brandName}
+                tier={detail.classification?.tier || 'atelier'}
+                topAccord={detail.mainAccords[0] || null}
+                size="sm"
+                className="!h-9 !w-14 !shadow-none"
+              />
+              <div className="min-w-0">
+                <p className="font-mono-tabular text-[9px] uppercase tracking-[0.12em] text-[#475569]">
+                  House
+                </p>
+                <p className="truncate text-xs font-semibold text-black">
+                  {detail.brandName}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {perfumers.length > 0 && (
+            onSelectPerfumer ? (
+              <button
+                type="button"
+                onClick={() => onSelectPerfumer(perfumers[0])}
+                title={`View ${perfumers[0]}'s creations`}
+                className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] border-2 border-black bg-white p-1.5 text-left transition-colors hover:bg-[#CCFF00]"
+              >
+                <PerfumerPortrait
+                  name={perfumers[0]}
+                  topAccord={detail.mainAccords[0] || null}
+                  size="sm"
+                  className="!h-9 !w-9 !shadow-none"
+                />
+                <div className="min-w-0">
+                  <p className="font-mono-tabular text-[9px] uppercase tracking-[0.12em] text-[#475569]">
+                    Nose
+                  </p>
+                  <p className="truncate text-xs font-semibold text-black group-hover:underline">
+                    {perfumers[0]}
+                  </p>
+                </div>
+              </button>
+            ) : (
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] border-2 border-black bg-white p-1.5">
+                <PerfumerPortrait
+                  name={perfumers[0]}
+                  topAccord={detail.mainAccords[0] || null}
+                  size="sm"
+                  className="!h-9 !w-9 !shadow-none"
+                />
+                <div className="min-w-0">
+                  <p className="font-mono-tabular text-[9px] uppercase tracking-[0.12em] text-[#475569]">
+                    Nose
+                  </p>
+                  <p className="truncate text-xs font-semibold text-black">
+                    {perfumers[0]}
+                  </p>
+                </div>
+              </div>
+            )
+          )}
+        </div>
+
+        <dl className="mt-4 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)] text-xs">
           <div className="flex items-center justify-between gap-4 py-2.5">
             <dt className="text-[var(--text-secondary)]">House</dt>
             <dd className="text-right font-medium text-[var(--text-primary)]">
-              {detail.brandName}
+              {onSelectHouse ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectHouse(detail.brandName)}
+                  className="font-medium text-black underline-offset-4 hover:underline"
+                >
+                  {detail.brandName}
+                </button>
+              ) : (
+                detail.brandName
+              )}
               {detail.country ? ` · ${detail.country}` : ''}
             </dd>
           </div>
@@ -159,7 +264,28 @@ export function DetailSidebar({
           <div className="flex items-baseline justify-between gap-4 py-2.5">
             <dt className="shrink-0 text-[var(--text-secondary)]">Perfumer</dt>
             <dd className="text-right text-[var(--text-primary)]">
-              {perfumers.length > 0 ? perfumers.join(', ') : '—'}
+              {perfumers.length > 0 ? (
+                onSelectPerfumer ? (
+                  <span className="inline-flex flex-wrap justify-end gap-x-1.5 gap-y-0.5">
+                    {perfumers.map((nose, idx) => (
+                      <span key={nose}>
+                        <button
+                          type="button"
+                          onClick={() => onSelectPerfumer(nose)}
+                          className="text-black underline-offset-4 hover:underline"
+                        >
+                          {nose}
+                        </button>
+                        {idx < perfumers.length - 1 ? ',' : ''}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  perfumers.join(', ')
+                )
+              ) : (
+                'Uncredited'
+              )}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-2.5">
@@ -192,42 +318,42 @@ export function DetailSidebar({
           )}
         </div>
 
-        <div className="mt-6 flex flex-col gap-2.5">
+        <div className="mt-4 flex flex-col gap-2 sm:mt-6 sm:gap-2.5">
           <button
             type="button"
             onClick={() => onToggleShelf(detail)}
-            className={`inline-flex min-h-[42px] w-full items-center justify-center gap-2 px-4 py-2 text-xs ${
+            className={`inline-flex min-h-[36px] w-full items-center justify-center gap-2 px-3 py-1.5 text-[11px] sm:min-h-[44px] sm:px-4 sm:py-2 sm:text-xs ${
               isOnShelf ? 'lg-btn bg-black text-[#CCFF00]' : 'lg-btn-primary'
             }`}
           >
             {isOnShelf ? (
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              <ShelfBottleIcon className="h-3.5 w-3.5 shrink-0" />
             )}
             <span>{isOnShelf ? 'On My Shelf' : 'Add to Shelf'}</span>
           </button>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={() => onToggleWishlist(detail)}
-              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 px-3 text-xs ${
+              className={`inline-flex min-h-[34px] items-center justify-center gap-1.5 px-2.5 text-[11px] sm:min-h-[42px] sm:px-3 sm:text-xs ${
                 isWishlisted ? 'lg-btn-primary' : 'lg-btn'
               }`}
             >
               <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isWishlisted ? 'Saved' : 'Wishlist'}</span>
+              <span>{isWishlisted ? 'In Next Buy' : 'Next Buy'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => onToggleCompare(detail)}
-              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 px-3 text-xs ${
+              className={`inline-flex min-h-[34px] items-center justify-center gap-1.5 px-2.5 text-[11px] sm:min-h-[42px] sm:px-3 sm:text-xs ${
                 isCompared ? 'lg-btn-primary' : 'lg-btn'
               }`}
             >
-              <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+              <CompareBottlesIcon className="h-3.5 w-3.5 shrink-0" />
               <span>{isCompared ? 'Paired' : 'Compare'}</span>
             </button>
           </div>
@@ -247,7 +373,7 @@ export function DetailSidebar({
                         format: e.target.value as ShelfEntry['format'],
                       })
                     }
-                    className="lg-input mt-1 h-8 w-full px-2 text-xs"
+                    className="lg-input mt-1 h-10 w-full px-2 text-xs sm:h-8"
                   >
                     <option value="Full Bottle">Full Bottle</option>
                     <option value="Decant">Decant</option>
@@ -263,7 +389,7 @@ export function DetailSidebar({
                       onUpdateShelfEntry(detail.id, { batchCode: e.target.value })
                     }
                     placeholder="e.g. A34 · 2024"
-                    className="lg-input mt-1 h-8 w-full px-2 font-mono-tabular text-xs"
+                    className="lg-input mt-1 h-10 w-full px-2 font-mono-tabular text-xs sm:h-8"
                   />
                 </label>
               </div>
@@ -279,7 +405,7 @@ export function DetailSidebar({
                     })
                   }
                   placeholder="Sprays, skin performance, season..."
-                  className="lg-input mt-1 h-8 w-full px-2 text-xs"
+                  className="lg-input mt-1 h-10 w-full px-2 text-xs sm:h-8"
                 />
               </label>
             </div>
@@ -297,12 +423,12 @@ export function DetailSidebar({
         {detail.image?.attribution && (
           <p className="leading-relaxed">{detail.image.attribution}</p>
         )}
-        {safeExternalUrl && (
+        {safeExternalUrl && isPublicSourceUrl(safeExternalUrl) && (
           <a
             href={safeExternalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-mono-tabular font-bold uppercase text-black hover:underline"
+            className="inline-flex items-center gap-1.5 font-mono-tabular font-medium uppercase text-black hover:underline"
           >
             <span>Source record</span>
             <ExternalLink className="h-3 w-3" aria-hidden="true" />

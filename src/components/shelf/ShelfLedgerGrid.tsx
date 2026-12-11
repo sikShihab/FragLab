@@ -1,6 +1,7 @@
-import { Scale, Star, Trash2 } from 'lucide-react';
+import { Star, Trash2 } from 'lucide-react';
 import type { Fragrance, ShelfEntry } from '../../types/fragrance';
 import { FragranceImageFrame } from '../FragranceImageFrame';
+import { CompareBottlesIcon } from '../icons/FragranceIcons';
 
 interface ShelfLedgerGridProps {
   entries: ShelfEntry[];
@@ -30,16 +31,16 @@ export function ShelfLedgerGrid({
   onRemove,
 }: ShelfLedgerGridProps) {
   return (
-    <div className="grid grid-cols-1 gap-x-10 gap-y-8 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2">
       {entries.map((entry) => (
         <article
           key={entry.fragrance.id}
-          className="flex flex-col gap-5 border-t border-[var(--border-hairline)] pt-5 sm:flex-row"
+          className="lg-panel grid grid-cols-[76px_minmax(0,1fr)] gap-x-3 gap-y-2.5 p-3 text-black sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-3 sm:p-4"
         >
           <button
             type="button"
             onClick={() => onSelectFragrance(entry.fragrance)}
-            className="w-28 shrink-0 self-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+            className="col-start-1 row-start-1 w-full self-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black sm:row-span-2"
           >
             <FragranceImageFrame
               name={entry.fragrance.name}
@@ -49,21 +50,23 @@ export function ShelfLedgerGrid({
             />
           </button>
 
-          <div className="flex flex-1 flex-col justify-between">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
-                {entry.fragrance.brandName}
-              </p>
-              <button
-                type="button"
-                onClick={() => onSelectFragrance(entry.fragrance)}
-                className="mt-0.5 text-left font-display text-2xl font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
-              >
-                {entry.fragrance.name}
-              </button>
+          <div className="col-start-2 row-start-1 min-w-0">
+            <p className="truncate font-mono-tabular text-[10px] font-medium uppercase tracking-[0.12em] text-[#475569] sm:text-[11px]">
+              {entry.fragrance.brandName}
+            </p>
+            <button
+              type="button"
+              onClick={() => onSelectFragrance(entry.fragrance)}
+              className="mt-0.5 line-clamp-2 text-left font-display text-xl font-normal text-black hover:underline sm:text-2xl"
+            >
+              {entry.fragrance.name}
+            </button>
+          </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
-                <label className="text-[11px] text-[var(--text-secondary)]">
+          <div className="col-span-2 flex min-w-0 flex-col justify-between sm:col-span-1 sm:col-start-2">
+            <div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="text-[11px] font-medium text-[#334155]">
                   Format
                   <select
                     value={entry.format}
@@ -72,7 +75,7 @@ export function ShelfLedgerGrid({
                         format: e.target.value as ShelfEntry['format'],
                       })
                     }
-                    className="lg-input mt-1 h-9 w-full px-2.5 text-xs"
+                    className="lg-input mt-1 h-9 w-full px-2.5 text-xs font-normal"
                   >
                     <option value="Full Bottle">Full Bottle</option>
                     <option value="Decant">Decant</option>
@@ -80,7 +83,7 @@ export function ShelfLedgerGrid({
                   </select>
                 </label>
 
-                <label className="text-[11px] text-[var(--text-secondary)]">
+                <label className="text-[11px] font-medium text-[#334155]">
                   Personal Rating
                   <select
                     value={entry.personalRating ?? ''}
@@ -89,7 +92,7 @@ export function ShelfLedgerGrid({
                         personalRating: e.target.value ? Number(e.target.value) : null,
                       })
                     }
-                    className="lg-input mt-1 h-9 w-full px-2.5 font-mono-tabular text-xs"
+                    className="lg-input mt-1 h-9 w-full px-2.5 font-mono-tabular text-xs font-normal"
                   >
                     <option value="">Unrated</option>
                     <option value="5">5 / 5 — Signature</option>
@@ -102,7 +105,7 @@ export function ShelfLedgerGrid({
               </div>
 
               <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <label className="text-[11px] text-[var(--text-secondary)]">
+                <label className="text-[11px] font-medium text-[#334155]">
                   Shelf Tier
                   <input
                     type="text"
@@ -113,11 +116,11 @@ export function ShelfLedgerGrid({
                       })
                     }
                     placeholder="Shelf tier..."
-                    className="lg-input mt-1 h-9 w-full px-3 text-xs"
+                    className="lg-input mt-1 h-9 w-full px-3 text-xs font-normal"
                   />
                 </label>
 
-                <label className="text-[11px] text-[var(--text-secondary)]">
+                <label className="text-[11px] font-medium text-[#334155]">
                   Batch Code
                   <input
                     type="text"
@@ -128,12 +131,12 @@ export function ShelfLedgerGrid({
                       })
                     }
                     placeholder="e.g. A34 · 2024"
-                    className="lg-input mt-1 h-9 w-full px-3 font-mono-tabular text-xs"
+                    className="lg-input mt-1 h-9 w-full px-3 font-mono-tabular text-xs font-normal"
                   />
                 </label>
               </div>
 
-              <label className="mt-2.5 block text-[11px] text-[var(--text-secondary)]">
+              <label className="mt-2.5 block text-[11px] font-medium text-[#334155]">
                 Wear Notes
                 <input
                   type="text"
@@ -145,31 +148,31 @@ export function ShelfLedgerGrid({
                     })
                   }
                   placeholder="Autumn evenings, 3 sprays, drydown notes..."
-                  className="lg-input mt-1 h-9 w-full px-3 text-xs"
+                  className="lg-input mt-1 h-9 w-full px-3 text-xs font-normal"
                 />
               </label>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
+            <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t-2 border-black pt-3">
               <button
                 type="button"
                 onClick={() => onLogWear(entry.fragrance.id)}
-                className="lg-btn inline-flex min-h-[34px] items-center gap-1 px-3.5 text-xs font-medium"
+                className="lg-btn inline-flex min-h-[32px] items-center gap-1 px-3 text-[11px] font-medium text-black sm:min-h-[34px] sm:text-xs"
               >
-                <Star className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+                <Star className="h-3 w-3 text-black" aria-hidden="true" />
                 <span>Wear ({entry.wearCount || 0})</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onToggleCompare(entry.fragrance)}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 px-3.5 text-xs font-medium ${
+                className={`inline-flex min-h-[32px] items-center gap-1.5 px-3 text-[11px] font-medium sm:min-h-[34px] sm:text-xs ${
                   isCompared(entry.fragrance.id)
                     ? 'lg-btn-primary'
-                    : 'lg-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    : 'lg-btn text-black'
                 }`}
               >
-                <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                <CompareBottlesIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>{isCompared(entry.fragrance.id) ? 'Compared' : 'Compare'}</span>
               </button>
 
@@ -177,7 +180,7 @@ export function ShelfLedgerGrid({
                 type="button"
                 onClick={() => onRemove(entry.fragrance)}
                 aria-label={`Remove ${entry.fragrance.name} from shelf`}
-                className="ml-auto inline-flex min-h-[34px] items-center gap-1 px-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                className="ml-auto inline-flex min-h-[32px] items-center gap-1 px-2 text-[11px] font-normal text-[#475569] hover:text-black sm:min-h-[34px] sm:text-xs"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Remove</span>

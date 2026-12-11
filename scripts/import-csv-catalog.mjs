@@ -11,6 +11,7 @@ import {
   parseCatalogBuffer,
 } from './lib/csv-parser.mjs';
 import { findCsvInputFiles, importCatalogToSqlite } from './lib/sqlite-catalog.mjs';
+import { resolvePgSslConfig } from './lib/pg-ssl.mjs';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -290,10 +291,7 @@ export async function runImport(rawArgs = process.argv.slice(2)) {
 
   const pool = new Pool({
     connectionString: databaseUrl,
-    ssl:
-      databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1')
-        ? false
-        : { rejectUnauthorized: false },
+    ssl: resolvePgSslConfig(databaseUrl),
   });
 
   const client = await pool.connect();
